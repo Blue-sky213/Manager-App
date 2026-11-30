@@ -114,7 +114,13 @@ class _CheckinViewState extends State<CheckinView> {
   }
 
   Future<void> _checkOut(WorkSession s) async {
-    final end = _nowMin + _today.difference(dateOf(s.day)).inDays * 1440;
+    var end = _nowMin + _today.difference(dateOf(s.day)).inDays * 1440;
+    if (end - s.startMin > longSessionMin) {
+      // รอบยาวผิดปกติ = น่าจะลืมกดเลิก → ไม่บันทึกเวลาตอนนี้ให้เงียบ ๆ
+      final v = await _askEnd(s);
+      if (v == null) return;
+      end = v;
+    }
     int? pcs;
     if (_cfg.type == PayType.piece) {
       final t = await askText(context, title: 'วันนี้ทำได้กี่ชิ้น', label: 'จำนวนชิ้น', confirmLabel: 'บันทึก');
@@ -124,6 +130,20 @@ class _CheckinViewState extends State<CheckinView> {
     if (!mounted) return;
     final done = calcDay(_cfg, s.day, [..._on(s.day).where((x) => x.id != s.id), s.copyWith(endMin: end)]);
     showToast(context, 'เลิกงาน ${clock(end)} · ทำ ${hrsText(done.worked)}', kind: ToastKind.success);
+  }
+
+  /// ลืมกดเลิกงาน: ถามเวลาเลิกจริงของวันนั้น (ค่าเริ่ม = ครบ 8 ชม.) · คืนนาทีนับจากวันที่เข้างาน
+  Future<int?> _askEnd(WorkSession s) async {
+    final v = await _pickTime('เวลาเลิกงาน · ${thaiShortDate(s.day)}', finishAt(_cfg, s.startMin));
+    if (v == null) return null;
+    return v <= s.startMin ? v + 1440 : v;
+  }
+
+  Future<void> _fixEnd(WorkSession s) async {
+    final end = await _askEnd(s);
+    if (end == null) return;
+    await _repo!.saveWorkSession(s.copyWith(endMin: end));
+    if (mounted) showToast(context, 'บันทึกเวลาเลิก ${clock(end)} · ${thaiShortDate(s.day)}', kind: ToastKind.success);
   }
 
   Future<int?> _pickTime(String help, int initial) async {
@@ -142,7 +162,7 @@ class _CheckinViewState extends State<CheckinView> {
     final items = <MiniChoice<String>>[
       for (final s in ss) ...[
         miniChoice('in:${s.id}', 'แก้เวลาเข้า ${clock(s.startMin)}'),
-        if (!s.open) miniChoice('out:${s.id}', 'แก้เวลาเลิก ${clock(s.endMin!)}'),
+        miniChoice('out:${s.id}', s.open ? 'ใส่เวลาเลิก (ลืมกด)' : 'แก้เวลาเลิก ${clock(s.endMin!)}${isLongSession(s) ? ' · ยาวผิดปกติ' : ''}'),
         miniChoice('del:${s.id}', 'ลบรอบ ${clock(s.startMin)} – ${s.open ? '…' : clock(s.endMin!)}'),
       ],
       miniChoice('add', ss.isEmpty ? 'เพิ่มเวลาทำงาน (ลืมกด)' : 'เพิ่มอีกรอบ'),
@@ -163,9 +183,7 @@ class _CheckinViewState extends State<CheckinView> {
         final v = await _pickTime('เวลาเข้างาน', s.startMin);
         if (v != null) await r.saveWorkSession(s.copyWith(startMin: v));
       case 'out':
-        final s = byId();
-        final v = await _pickTime('เวลาเลิกงาน', s.endMin!);
-        if (v != null) await r.saveWorkSession(s.copyWith(endMin: v < s.startMin ? v + 1440 : v));
+        await _fixEnd(byId());
       case 'del':
         if (await confirmDelete(context, 'รอบทำงานนี้')) await r.deleteWorkSession(byId().id);
       case 'add':
@@ -291,14 +309,23 @@ class _CheckinViewState extends State<CheckinView> {
     String state;
     if (open != null) {
       state = stale
-          ? 'ยังไม่ได้กดเลิกงานของ ${thaiShortDate(open.day)}'
+          ? 'ลืมกดเลิกงานของ ${thaiShortDate(open.day)} (เข้า ${clock(open.startMin)}) · ใส่เวลาเลิกจริงก่อน แล้วค่อยเข้างานวันนี้'
           : 'กำลังทำงาน · ${swapFor != null ? 'แทนวันที่ขาด ${swapFor.day} ${thaiMonthsShort[swapFor.month - 1]}' : holiday ? 'วันหยุด' : 'วันทำงาน'}';
     } else if (todaySessions.isNotEmpty) {
       state = 'เลิกงานแล้ว · ทำ ${hrsText(d.worked)}';
     } else {
       state = holiday ? 'วันหยุด · ถ้าทำงาน กดเข้างานได้เลย' : 'ยังไม่ได้เข้างาน';
     }
-    final big = open != null
+    final big = stale
+        ? FilledButton.icon(
+            key: const Key('checkin-fix-out'),
+            style: FilledButton.styleFrom(
+                backgroundColor: c.amberText, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(64), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            onPressed: () => _fixEnd(open!),
+            icon: const Icon(Icons.schedule),
+            label: Text('ใส่เวลาเลิกงานของ ${open!.day.day} ${thaiMonthsShort[open.day.month - 1]}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          )
+        : open != null
         ? FilledButton(
             key: const Key('checkin-out'),
             style: FilledButton.styleFrom(
@@ -358,7 +385,7 @@ class _CheckinViewState extends State<CheckinView> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 48, height: 1.1, fontWeight: FontWeight.w700, color: c.text, fontFeatures: const [FontFeature.tabularFigures()])),
         const SizedBox(height: 6),
-        Text(state, key: const Key('checkin-state'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: open != null ? c.good : c.muted)),
+        Text(state, key: const Key('checkin-state'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: stale ? c.amberText : open != null ? c.good : c.muted)),
         const SizedBox(height: 14),
         big,
         if (todaySessions.isNotEmpty || stale) ...[
@@ -378,9 +405,35 @@ class _CheckinViewState extends State<CheckinView> {
   }
 
   List<Widget> _unresolved(MonthResult m) {
-    if (m.unresolved.isEmpty) return const [];
     final c = context.noir;
+    final long = [for (final s in _sessions) if (isLongSession(s) && s.day.month == _month.month && s.day.year == _month.year) s];
+    final out = <Widget>[
+      if (long.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Container(
+          key: const Key('checkin-long'),
+          padding: const EdgeInsets.all(14),
+          decoration: _box(c, bg: c.amberBg),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('รอบทำงานยาวผิดปกติ · น่าจะลืมกดเลิกงาน', style: TextStyle(fontWeight: FontWeight.w600, color: c.amberText)),
+            for (final s in long)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: Text('${thaiShortDate(s.day)} · ${clock(s.startMin)} – ${clock(s.endMin!)} (${hrsText(s.endMin! - s.startMin)})',
+                        style: TextStyle(fontSize: 13, color: c.text)),
+                  ),
+                  OutlinedButton(key: Key('fix-long-${s.id}'), onPressed: () => _fixEnd(s), child: const Text('แก้เวลาเลิก')),
+                ]),
+              ),
+          ]),
+        ),
+      ],
+    ];
+    if (m.unresolved.isEmpty) return out;
     return [
+      ...out,
       const SizedBox(height: 12),
       Container(
         key: const Key('checkin-unresolved'),
@@ -474,6 +527,11 @@ class _CheckinViewState extends State<CheckinView> {
         ...lines,
         const SizedBox(height: 8),
         Text(note, style: TextStyle(fontSize: 12, color: c.muted)),
+        if (_sessions.any((s) => isLongSession(s) && s.day.month == _month.month && s.day.year == _month.year))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('ยังไม่นับรอบที่ยาวผิดปกติ · แก้เวลาเลิกแล้วยอดจะอัปเดตเอง', style: TextStyle(fontSize: 12, color: c.amberText)),
+          ),
         if (cfg.type != PayType.project)
           Align(
             alignment: Alignment.centerRight,
@@ -497,6 +555,8 @@ class _CheckinViewState extends State<CheckinView> {
       final ab = _abs[d];
       final chips = <(String, Color, Color)>[];
       if (r.live) chips.add(('กำลังทำ', c.greenBg, c.greenText));
+      if (ss.any(isLongSession)) chips.add(('ตรวจเวลา', c.amberBg, c.amberText));
+      if (ss.any((s) => s.open) && !r.live) chips.add(('ลืมกดเลิก', c.amberBg, c.amberText));
       if (r.swapFor != null) chips.add(('แทนวันที่ขาด ${r.swapFor!.day}', c.navBg, c.navText));
       if (r.ot > 0) chips.add(('OT ${hrsText(r.ot)}', c.purpleBg, c.purpleText));
       if (r.holOT > 0) chips.add(('OT วันหยุด ${hrsText(r.holOT)}', c.purpleBg, c.purpleText));
