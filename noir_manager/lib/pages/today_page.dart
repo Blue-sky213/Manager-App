@@ -12,6 +12,7 @@ import '../theme/noir_colors.dart';
 import '../utils/thai_date.dart';
 import '../work/checkin_page.dart';
 import '../work/money_today.dart';
+import '../work/work_schedule.dart';
 
 /// หน้า "วันนี้": แผนรายวัน + ชั่วโมงนอนคืนนี้ + Updates
 class TodayPage extends StatefulWidget {
@@ -76,7 +77,7 @@ class _TodayPageState extends State<TodayPage> with CalendarListener<TodayPage> 
         ValueListenableBuilder(
           valueListenable: hiddenMenus,
           builder: (context, hidden, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (!hidden.contains('งาน')) ...[const CheckinView(compact: true), const SizedBox(height: 16)],
+            if (!hidden.contains('งาน')) ...[const DuplicateWorkCard(), const CheckinView(compact: true), const SizedBox(height: 16)],
             if (!hidden.contains('เงิน')) ...[const TodayMoneyCard(), const SizedBox(height: 16)],
           ]),
         ),

@@ -17,6 +17,7 @@ import '../widgets/toast.dart';
 import 'money_models.dart';
 import 'pay_calc.dart';
 import 'work_repository.dart';
+import 'work_schedule.dart';
 
 const _wd = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 
@@ -126,6 +127,7 @@ class _CheckinViewState extends State<CheckinView> {
     }
     int? pcs;
     if (_cfg.type == PayType.piece) {
+      if (!mounted) return;
       final t = await askText(context, title: 'วันนี้ทำได้กี่ชิ้น', label: 'จำนวนชิ้น', confirmLabel: 'บันทึก');
       pcs = int.tryParse(t ?? '');
     }
@@ -293,6 +295,7 @@ class _CheckinViewState extends State<CheckinView> {
             ),
           ),
         ),
+        Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: const DuplicateWorkCard()),
         Expanded(child: body),
       ]);
     });
@@ -325,9 +328,9 @@ class _CheckinViewState extends State<CheckinView> {
             key: const Key('checkin-fix-out'),
             style: FilledButton.styleFrom(
                 backgroundColor: c.amberText, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(64), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-            onPressed: () => _fixEnd(open!),
+            onPressed: () => _fixEnd(open),
             icon: const Icon(Icons.schedule),
-            label: Text('ใส่เวลาเลิกงานของ ${open!.day.day} ${thaiMonthsShort[open.day.month - 1]}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            label: Text('ใส่เวลาเลิกงานของ ${open.day.day} ${thaiMonthsShort[open.day.month - 1]}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           )
         : open != null
         ? FilledButton(

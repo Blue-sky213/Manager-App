@@ -96,8 +96,7 @@ void main() {
       calendarRepository: MemoryCalendarRepository(),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').last);
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'การเรียน');
     await tester.tap(find.text('รายวิชา'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

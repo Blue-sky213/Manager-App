@@ -15,7 +15,11 @@ class DayAgenda extends StatelessWidget {
     required this.onTap,
     this.lifeBase,
     this.onToggle,
+    this.extraRows = const [],
   });
+
+  /// แถวเพิ่ม (นาทีเริ่ม, แถว) เช่น งานจากเข้างาน (รอบ 24) · เรียงรวมกับงานอื่นตามเวลา
+  final List<(int, Widget)> extraRows;
 
   /// ติ๊กทำแล้ว / ยกเลิกติ๊ก ตรงแถวเลย (หน้าวันนี้ · รอบ 24) · null = ไม่มีช่องติ๊ก
   final ValueChanged<Occurrence>? onToggle;
@@ -55,6 +59,7 @@ class DayAgenda extends StatelessWidget {
           lifeBase!.bedMinute < 12 * 60 ? lifeBase!.bedMinute + 24 * 60 : lifeBase!.bedMinute,
           _MarkerRow(minute: lifeBase!.bedMinute, text: 'นอน'),
         ),
+      ...extraRows,
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Column(

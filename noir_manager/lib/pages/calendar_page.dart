@@ -22,6 +22,9 @@ import '../utils/thai_date.dart';
 import '../widgets/mini_dropdown.dart';
 import '../widgets/mini_segments.dart';
 import '../widgets/toast.dart';
+import '../work/pay_calc.dart';
+import '../work/work_repository.dart';
+import '../work/work_schedule.dart';
 
 export '../calendar/calendar_models.dart' show addMonths, monthGridDays;
 
@@ -64,6 +67,12 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
   Map<String, String> _holidays = {};
   Map<int, ActivityCategory> _categories = {};
 
+  // รอบ 24: งานมาจากเข้างาน (ไม่ต้องลงในปฏิทินซ้ำ)
+  PayConfig _pay = const PayConfig();
+  List<WorkSession> _work = const [];
+  Map<DateTime, WorkMark> _workMarks = const {};
+  WorkRepository? _workRepo;
+
   DateTime get _monday => _selected.subtract(Duration(days: _selected.weekday - 1));
   List<DateTime> get _weekDays =>
       [for (var i = 0; i < 7; i++) DateTime(_monday.year, _monday.month, _monday.day + i)];
@@ -89,6 +98,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
 
   @override
   void dispose() {
+    _workRepo?.removeListener(_onWork);
     calendarJump.removeListener(_onJump);
     super.dispose();
   }
@@ -97,6 +107,16 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
   void didChangeDependencies() {
     _settings = StudyScope.of(context); // ต้องมีก่อน super เพราะ super จะเรียก reload()
     super.didChangeDependencies();
+    final w = calendar!.workRepo;
+    if (w != _workRepo) {
+      _workRepo?.removeListener(_onWork);
+      _workRepo = w..addListener(_onWork);
+    }
+  }
+
+  // เข้างาน / เลิกงาน / แก้เวลา → ปฏิทินอัปเดตตาม
+  void _onWork() {
+    if (mounted) reload();
   }
 
   @override
@@ -116,9 +136,16 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
     final monthTab = await _settings?.getSetting('month_tab');
     final days = _visibleDays.toList();
     final stuck = days.isEmpty ? const <DaySticker>[] : await repo.daySticker(days.first, days.last);
+    final wFrom = days.isEmpty ? day : days.first, wTo = days.isEmpty ? day : days.last;
+    final pay = await repo.workRepo.payConfig();
+    final work = await repo.workRepo.workSessions(wFrom.subtract(const Duration(days: 3)), wTo);
+    final abs = await repo.workRepo.absences(wFrom, wTo);
     if (!mounted || day != _selected || view != _view) return; // ผู้ใช้กดเปลี่ยนระหว่างโหลด
     setState(() {
       _trayTab = monthTab == 'tray';
+      _pay = pay;
+      _work = work;
+      _workMarks = workMarks(pay, work, abs, days.isEmpty ? [day] : days, DateTime.now());
       _items = items;
       _byDay = byDay;
       placedByDay = {};
@@ -349,6 +376,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
         onTapDay: (d) => _go(day: d),
         onOpenDay: (d) => _go(day: d, view: CalView.day),
         onOpenWeek: (monday) => _go(day: monday, view: CalView.week),
+        workMarks: _workMarks,
         placed: placedByDay,
         categories: _categories,
         onDropSticker: !drag ? null : (d, st, x, y) => stickWithLimit(context, calendar!, d, st, x: x, y: y),
@@ -444,6 +472,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
           categories: _categories,
           lifeBase: _lifeBase[_selected.weekday - 1],
           onTap: (o) => openOccurrence(context, repo, o),
+          extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected])],
         ),
       ],
     );
@@ -535,6 +564,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
               categories: _categories,
               lifeBase: _lifeBase[_selected.weekday - 1],
               onTap: onOcc,
+              extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected])],
             ),
           ]),
         ),
