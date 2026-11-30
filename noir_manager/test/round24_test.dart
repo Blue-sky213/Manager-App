@@ -96,8 +96,8 @@ void main() {
     await endActivitiesFrom(cal, dups, today);
     expect(await duplicateWorkActivities(cal, const PayConfig(), today), isEmpty);
     final future = (await cal.occurrencesBetween(today, today.add(const Duration(days: 14)))).values.expand((l) => l);
-    expect(future.where((o) => o.name.startsWith('งาน')), isEmpty);
-    expect(future.where((o) => o.name == 'IELTS'), isNotEmpty);
+    expect(future.where((o) => o.title.startsWith('งาน')), isEmpty);
+    expect(future.where((o) => o.title == 'IELTS'), isNotEmpty);
     final pastAfter = (await cal.occurrencesBetween(start, today.subtract(const Duration(days: 1))))
         .values
         .expand((l) => l)
