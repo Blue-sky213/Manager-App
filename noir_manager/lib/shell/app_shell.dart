@@ -74,6 +74,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _select(int i) {
+    _lastIn[groupOf(appDestinations[i].label).label] = i;
     setState(() => _index = i);
     currentTab.value = appDestinations[i].label;
   }
@@ -142,34 +143,18 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  /// ☰ เพิ่มเติม (มือถือ): เมนูที่ไม่อยู่บนแถบล่าง + ตั้งค่า
-  Future<void> _openMore(BuildContext context, List<int> more) async {
-    final i = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        // จอเตี้ย (มือถือแนวนอน) รายการยาวกว่าจอ → เลื่อนได้
-        child: ListView(shrinkWrap: true, children: [
-          for (final k in more)
-            ListTile(
-              leading: Icon(k == _index ? appDestinations[k].selectedIcon : appDestinations[k].icon),
-              title: Text(appDestinations[k].label),
-              subtitle: Text(appDestinations[k].group),
-              selected: k == _index,
-              onTap: () => Navigator.pop(ctx, k),
-            ),
-          ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('ตั้งค่า'), onTap: () => Navigator.pop(ctx, -1)),
-        ]),
-      ),
-    );
-    if (i == null || !mounted) return;
-    if (i < 0) {
-      _openSettings();
-    } else {
-      _userSelect(i);
-    }
-  }
+  /// กลุ่มที่โชว์ (หน้าย่อยที่ไม่ถูกซ่อน) · กลุ่มที่ซ่อนหมดทุกหน้า = ไม่โชว์
+  List<(MenuGroup, List<int>)> get _groups => [
+        for (final g in menuGroups)
+          if ([for (final s in g.sections) appDestinations.indexWhere((d) => d.label == s)].where(_visible.contains).toList()
+              case final idx when idx.isNotEmpty)
+            (g, idx),
+      ];
+
+  /// หน้าย่อยล่าสุดที่เปิดในแต่ละกลุ่ม → กดกลุ่มเดิมกลับมาที่เดิม
+  final Map<String, int> _lastIn = {};
+
+  void _selectGroup(MenuGroup g, List<int> idx) => _userSelect(idx.contains(_lastIn[g.label]) ? _lastIn[g.label]! : idx.first);
 
   void _openSettings() {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -182,7 +167,15 @@ class _AppShellState extends State<AppShell> {
     // IndexedStack = เก็บทุกหน้าไว้ แต่โชว์ทีละหน้า → สลับเมนูแล้วหน้าเดิมไม่ถูกรีเซ็ต
     final body = IndexedStack(
       index: _index,
-      children: [for (final d in appDestinations) d.page],
+      children: [
+        for (final d in appDestinations)
+          SectionScope(
+            sections: [for (final s in groupOf(d.label).sections) if (!hiddenMenus.value.contains(s)) s],
+            current: d.label,
+            onSelect: (s) => _userSelect(appDestinations.indexWhere((x) => x.label == s)),
+            child: d.page,
+          ),
+      ],
     );
 
     return LayoutBuilder(
@@ -194,7 +187,8 @@ class _AppShellState extends State<AppShell> {
             body: Row(
               children: [
                 _Sidebar(
-                  visible: _visible,
+                  groups: _groups,
+                  onGroup: _selectGroup,
                   selectedIndex: _index,
                   onSelect: _userSelect,
                   isDark: widget.isDark,
@@ -222,26 +216,17 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
           body: body,
-          // มือถือ: 4 เมนูหลัก + ☰ เพิ่มเติม (รอบ 9A · แถบล่างได้ 5 ช่อง)
+          // มือถือ: 5 กลุ่มพอดีแถบล่าง (รอบ 24) · หน้าย่อยสลับที่หัวหน้า
           bottomNavigationBar: Builder(builder: (context) {
-            final bar = [for (final i in _visible) if (phoneBarMenus.contains(appDestinations[i].label)) i];
-            final more = [for (final i in _visible) if (!bar.contains(i)) i];
-            final sel = bar.indexOf(_index);
+            final groups = _groups;
+            final sel = groups.indexWhere((g) => g.$2.contains(_index));
             return NavigationBar(
-              selectedIndex: sel < 0 ? bar.length : sel,
-              onDestinationSelected: (k) => k < bar.length ? _userSelect(bar[k]) : _openMore(context, more),
+              key: const Key('nav-bar'),
+              selectedIndex: sel < 0 ? 0 : sel,
+              onDestinationSelected: (k) => _selectGroup(groups[k].$1, groups[k].$2),
               destinations: [
-                for (final i in bar)
-                  NavigationDestination(
-                    icon: Icon(appDestinations[i].icon),
-                    selectedIcon: Icon(appDestinations[i].selectedIcon),
-                    label: appDestinations[i].label,
-                  ),
-                NavigationDestination(
-                  key: const Key('nav-more'),
-                  icon: const Icon(Icons.menu),
-                  label: 'เพิ่มเติม',
-                ),
+                for (final (g, _) in groups)
+                  NavigationDestination(icon: Icon(g.icon), selectedIcon: Icon(g.selectedIcon), label: g.label),
               ],
             );
           }),
@@ -254,7 +239,8 @@ class _AppShellState extends State<AppShell> {
 /// แถบเมนูด้านซ้าย หน้าตาตาม Mockup 2D
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
-    required this.visible,
+    required this.groups,
+    required this.onGroup,
     required this.selectedIndex,
     required this.onSelect,
     required this.isDark,
@@ -263,7 +249,8 @@ class _Sidebar extends StatelessWidget {
   });
 
   final VoidCallback onSettings;
-  final List<int> visible;
+  final List<(MenuGroup, List<int>)> groups;
+  final void Function(MenuGroup, List<int>) onGroup;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final bool isDark;
@@ -285,59 +272,48 @@ class _Sidebar extends StatelessWidget {
         SliverFillRemaining(
           hasScrollBody: false,
           child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-            child: Text(
-              'Noir Manager',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
-            ),
-          ),
-          // จัดเป็นกลุ่ม (รอบ 9A): ทุกวัน · พัฒนาตัวเอง · งาน & เงิน · ภาพรวม
-          for (final (k, i) in visible.indexed) ...[
-            if (k == 0 || appDestinations[visible[k - 1]].group != appDestinations[i].group)
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(12, k == 0 ? 0 : 10, 12, 4),
-                child: Text(appDestinations[i].group, style: TextStyle(fontSize: 11, color: c.muted, letterSpacing: 0.3)),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                child: Text('Noir Manager', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: c.text)),
               ),
-            _SidebarItem(
-              destination: appDestinations[i],
-              selected: i == selectedIndex,
-              onTap: () => onSelect(i),
-            ),
-          ],
-          const Spacer(), // ดันปุ่มตั้งค่า + สลับธีมลงไปล่างสุด
-          // รอบ 21: สถานะบัญชี (ออนไลน์ / กำลังบันทึก / ออฟไลน์ · รอส่ง)
-          if (CloudSyncService.instance case final cloud?) CloudStatusChip(service: cloud),
-          OutlinedButton.icon(
-            onPressed: onSettings,
-            icon: const Icon(Icons.settings_outlined),
-            label: const Text('ตั้งค่า'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              foregroundColor: c.text,
-              side: BorderSide(color: c.line2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: onToggleTheme,
-            icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-            label: Text(isDark ? 'โหมดสว่าง' : 'โหมดมืด'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              foregroundColor: c.text,
-              side: BorderSide(color: c.line2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-          ),
-        ],
+              // รอบ 24: 5 กลุ่ม · หน้าย่อยเป็นชื่อเล็กใต้ปุ่มกลุ่ม (กดตรงไปได้)
+              for (final (g, idx) in groups)
+                _GroupItem(
+                  group: g,
+                  sections: idx,
+                  selectedIndex: selectedIndex,
+                  onGroup: () => onGroup(g, idx),
+                  onSection: onSelect,
+                ),
+              const Spacer(), // ดันปุ่มตั้งค่า + สลับธีมลงไปล่างสุด
+              // รอบ 21: สถานะบัญชี (ออนไลน์ / กำลังบันทึก / ออฟไลน์ · รอส่ง)
+              if (CloudSyncService.instance case final cloud?) CloudStatusChip(service: cloud),
+              OutlinedButton.icon(
+                onPressed: onSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: const Text('ตั้งค่า'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  foregroundColor: c.text,
+                  side: BorderSide(color: c.line2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: onToggleTheme,
+                icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                label: Text(isDark ? 'โหมดสว่าง' : 'โหมดมืด'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                  foregroundColor: c.text,
+                  side: BorderSide(color: c.line2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+            ],
           ),
         ),
       ]),
@@ -345,51 +321,76 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-class _SidebarItem extends StatelessWidget {
-  const _SidebarItem({
-    required this.destination,
-    required this.selected,
-    required this.onTap,
+class _GroupItem extends StatelessWidget {
+  const _GroupItem({
+    required this.group,
+    required this.sections,
+    required this.selectedIndex,
+    required this.onGroup,
+    required this.onSection,
   });
 
-  final AppDestination destination;
-  final bool selected;
-  final VoidCallback onTap;
+  final MenuGroup group;
+  final List<int> sections;
+  final int selectedIndex;
+  final VoidCallback onGroup;
+  final ValueChanged<int> onSection;
 
   @override
   Widget build(BuildContext context) {
     final c = context.noir;
+    final selected = sections.contains(selectedIndex);
     final fg = selected ? c.navText : c.muted;
+    final multi = group.sections.length > 1;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Material(
         color: selected ? c.navBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                Icon(
-                  selected ? destination.selectedIcon : destination.icon,
-                  size: 20,
-                  color: fg,
-                ),
+        borderRadius: BorderRadius.circular(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            key: ValueKey('group-${group.label}'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: onGroup,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(12, 9, 12, multi ? 2 : 9),
+              child: Row(children: [
+                Icon(selected ? group.selectedIcon : group.icon, size: 20, color: fg),
                 const SizedBox(width: 12),
-                Text(
-                  destination.label,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                Flexible(
+                  child: Text(
+                    // กลุ่มหน้าเดียว: ชื่อกลุ่ม = ชื่อหน้า (กดหาด้วยชื่อหน้าได้เหมือนเดิม)
+                    group.label,
+                    style: TextStyle(color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
                   ),
                 ),
-              ],
+              ]),
             ),
           ),
-        ),
+          if (multi)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(44, 0, 8, 6),
+              child: Wrap(spacing: 4, children: [
+                for (final i in sections)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => onSection(i),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                      child: Text(
+                        appDestinations[i].label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: i == selectedIndex ? c.navText : c.muted,
+                          fontWeight: i == selectedIndex ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+        ]),
       ),
     );
   }

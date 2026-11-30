@@ -12,6 +12,8 @@ import 'package:noir_manager/skills/skill_tree.dart';
 import 'package:noir_manager/work/money_models.dart';
 import 'package:noir_manager/work/project_models.dart';
 
+import 'nav_helper.dart';
+
 final today = DateTime(2026, 11, 16);
 
 /// ชุดเล็ก (ไม่มีปฏิทิน 1 ปี) ไว้ทดสอบตัวตรวจกฎเร็ว ๆ
@@ -180,12 +182,7 @@ void main() {
         'ไฟล์': <String>[],
       };
       for (final MapEntry(key: menu, value: list) in tabs.entries) {
-        if (find.text(menu).hitTestable().evaluate().isEmpty) {
-          await tester.tap(find.byKey(const Key('nav-more')));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text(menu).hitTestable().first);
-        await tester.pumpAndSettle();
+        await openMenu(tester, menu);
         for (final t in list) {
           final k = find.byKey(ValueKey('tab-$t'));
           await tester.ensureVisible(k);

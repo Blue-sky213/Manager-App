@@ -11,6 +11,8 @@ import 'package:noir_manager/pages/stats_page.dart';
 import 'package:noir_manager/theme/app_theme.dart';
 import 'package:noir_manager/theme/noir_colors.dart';
 
+import 'nav_helper.dart';
+
 void main() {
   test('จองเวลา: แตะแล้วขยับให้พอดีช่อง · ช่องสั้นเกิน / งานล็อก = เลือกไม่ได้ · งานแทนได้ = ทับได้', () {
     final day = SlotDay(DateTime(2026, 11, 15), [
@@ -72,10 +74,7 @@ void main() {
     await tester.pumpWidget(
         NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: MemoryCalendarRepository()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('nav-more'))); // มือถือ: สถิติอยู่ใน ☰ (รอบ 9A)
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('สถิติ').last);
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'สถิติ'); // รอบ 24: สรุป › สถิติ
     await tester.ensureVisible(find.byKey(const ValueKey('tab-ชีวิต'))); // แท็บเลื่อนได้บนมือถือ
     await tester.tap(find.byKey(const ValueKey('tab-ชีวิต'))); // รอบ 9C: หน้าสถิติเดิม = แท็บชีวิต
     await tester.pumpAndSettle();

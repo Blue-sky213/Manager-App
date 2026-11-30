@@ -7,8 +7,11 @@ import '../calendar/calendar_models.dart';
 import '../calendar/clash_page.dart';
 import '../calendar/day_agenda.dart';
 import '../calendar/day_cards.dart';
+import '../shell/app_nav.dart' show hiddenMenus;
 import '../theme/noir_colors.dart';
 import '../utils/thai_date.dart';
+import '../work/checkin_page.dart';
+import '../work/money_today.dart';
 
 /// หน้า "วันนี้": แผนรายวัน + ชั่วโมงนอนคืนนี้ + Updates
 class TodayPage extends StatefulWidget {
@@ -61,12 +64,22 @@ class _TodayPageState extends State<TodayPage> with CalendarListener<TodayPage> 
       categories: _categories,
       lifeBase: todayLb,
       onTap: (o) => openOccurrence(context, repo, o),
+      // รอบ 24: ติ๊กทำแล้วได้ตรงแถว (ขั้นต่อจากนั้น เช่น บันทึกเรียน / สกิล ยังถามเหมือนเดิม)
+      onToggle: (o) => runOccurrenceAction(context, repo, o, o.status == OccurrenceStatus.done ? 'undo' : 'done'),
     );
     final side = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // โต้รุ่ง · พลาดเมื่อวาน · เช็กอินเช้า (โชว์เฉพาะที่ต้องตอบ)
         const NightCards(),
+        // รอบ 24: เปิดแอปมาเห็นงานวันนี้ (ปุ่มเข้างาน) + เงิน ในหน้าเดียว · ซ่อนเมนูงาน/เงิน = ไม่โชว์
+        ValueListenableBuilder(
+          valueListenable: hiddenMenus,
+          builder: (context, hidden, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!hidden.contains('งาน')) ...[const CheckinView(compact: true), const SizedBox(height: 16)],
+            if (!hidden.contains('เงิน')) ...[const TodayMoneyCard(), const SizedBox(height: 16)],
+          ]),
+        ),
         DayStickerCard(day: _today),
         const SizedBox(height: 16),
         _SleepCard(

@@ -23,7 +23,10 @@ const _wd = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 enum _Sub { today, month, settings }
 
 class CheckinView extends StatefulWidget {
-  const CheckinView({super.key, this.clock});
+  const CheckinView({super.key, this.clock, this.compact = false});
+
+  /// การ์ดเข้างานอย่างเดียว (หน้าวันนี้ · รอบ 24)
+  final bool compact;
 
   /// เวลาตอนนี้ (เทสส่งเวลาตายตัว)
   final DateTime Function()? clock;
@@ -239,6 +242,7 @@ class _CheckinViewState extends State<CheckinView> {
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
     final m = _calc();
+    if (widget.compact) return _checkCard(m);
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
       final subs = wide

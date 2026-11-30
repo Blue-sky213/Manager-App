@@ -32,6 +32,31 @@ MonthSummary monthSummary(Iterable<MoneyEntry> entries, DateTime month) {
   return MonthSummary(inc, exp, list);
 }
 
+/// เงินสะสมถึงสิ้นเดือน [month] = ยอดตั้งต้น + (รับ − จ่าย) ทุกรายการจนถึงสิ้นเดือนนั้น (รอบ 24)
+double cumulativeBalance(Iterable<MoneyEntry> entries, DateTime month, {double opening = 0}) {
+  final end = DateTime(month.year, month.month + 1, 1);
+  var t = opening;
+  for (final e in entries) {
+    if (!e.day.isBefore(end)) continue;
+    t += e.kind == MoneyKind.income ? e.amount : -e.amount;
+  }
+  return t;
+}
+
+/// รับ − จ่าย ของวัน [day]
+(double income, double expense) daySums(Iterable<MoneyEntry> entries, DateTime day) {
+  var i = 0.0, o = 0.0;
+  for (final e in entries) {
+    if (e.day.year != day.year || e.day.month != day.month || e.day.day != day.day) continue;
+    if (e.kind == MoneyKind.income) {
+      i += e.amount;
+    } else {
+      o += e.amount;
+    }
+  }
+  return (i, o);
+}
+
 /// วันตัดเงินของ [sub] ในเดือน [month] · รายปีที่ไม่ใช่เดือนนั้น = null
 DateTime? billDateIn(Subscription sub, DateTime month) {
   if (sub.cycle == BillCycle.yearly && sub.billMonth != month.month) return null;

@@ -6,6 +6,8 @@ import 'package:noir_manager/calendar/memory_calendar_repository.dart';
 import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/theme/noir_colors.dart';
 
+import 'nav_helper.dart';
+
 /// ยืด / ย่อหน้าต่างทุกแบบที่ Windows ยอม (ขั้นต่ำ 420×640 ตาม win32_window.cpp)
 /// ทุกหน้าต้องไม่ล้นจอ ไม่พัง
 const sizes = {
@@ -19,16 +21,6 @@ const sizes = {
 
 const pages = ['วันนี้', 'ปฏิทิน', 'การเรียน', 'สกิล', 'งาน', 'เงิน', 'สถิติ', 'ไฟล์'];
 
-/// เปิดเมนู: มือถือ = เมนูที่ไม่อยู่บนแถบล่างอยู่ใน ☰ เพิ่มเติม (รอบ 9A)
-Future<void> openMenu(WidgetTester tester, String p) async {
-  if (find.text(p).evaluate().isEmpty) {
-    await tester.tap(find.byKey(const Key('nav-more')));
-    await tester.pumpAndSettle();
-  }
-  await tester.ensureVisible(find.text(p).last); // แถบซ้ายเลื่อนได้บนจอเตี้ย
-  await tester.tap(find.text(p).last);
-  await tester.pumpAndSettle();
-}
 
 
 void main() {

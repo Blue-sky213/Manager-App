@@ -55,6 +55,10 @@ abstract class WorkRepository extends ChangeNotifier {
   Future<void> setAbsence(DateTime day, AbsenceKind? kind);
   Future<PayConfig> payConfig();
   Future<void> savePayConfig(PayConfig c);
+
+  // ---------- ค่าตั้งของงาน & เงิน (รอบ 24 · setting ซิงก์ข้ามเครื่องเอง) ----------
+  Future<String?> workSetting(String key);
+  Future<void> saveWorkSetting(String key, String? value);
 }
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -103,6 +107,21 @@ class MemoryWorkRepository extends WorkRepository {
 
   @override
   Future<PayConfig> payConfig() async => _pay;
+
+  final _settings = <String, String>{};
+
+  @override
+  Future<String?> workSetting(String key) async => _settings[key];
+
+  @override
+  Future<void> saveWorkSetting(String key, String? value) async {
+    if (value == null) {
+      _settings.remove(key);
+    } else {
+      _settings[key] = value;
+    }
+    notifyListeners();
+  }
 
   @override
   Future<void> savePayConfig(PayConfig c) async {
@@ -581,6 +600,22 @@ class SqliteWorkRepository extends WorkRepository {
   @override
   Future<void> savePayConfig(PayConfig c) async {
     await _db.insert('setting', {'key': payConfigKey, 'value': c.encode()}, conflictAlgorithm: ConflictAlgorithm.replace);
+    notifyListeners();
+  }
+
+  @override
+  Future<String?> workSetting(String key) async {
+    final r = await _db.query('setting', columns: ['value'], where: 'key = ?', whereArgs: [key]);
+    return r.isEmpty ? null : r.first['value'] as String?;
+  }
+
+  @override
+  Future<void> saveWorkSetting(String key, String? value) async {
+    if (value == null) {
+      await _db.delete('setting', where: 'key = ?', whereArgs: [key]);
+    } else {
+      await _db.insert('setting', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
     notifyListeners();
   }
 }

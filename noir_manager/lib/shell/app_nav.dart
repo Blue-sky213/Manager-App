@@ -75,3 +75,17 @@ const hiddenMenusKey = 'hidden_menus';
 
 /// เมนูที่ซ่อนได้ (เมนูหลักอื่นซ่อนไม่ได้)
 const hideableMenus = {'งาน', 'เงิน'};
+
+/// หน้าย่อยในกลุ่มเดียวกัน (รอบ 24): หัวหน้า ([MenuHeader]) โชว์ชื่อหน้าพี่น้องให้กดสลับได้
+class SectionScope extends InheritedWidget {
+  const SectionScope({super.key, required this.sections, required this.current, required this.onSelect, required super.child});
+
+  final List<String> sections;
+  final String current;
+  final ValueChanged<String> onSelect;
+
+  static SectionScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SectionScope>();
+
+  @override
+  bool updateShouldNotify(SectionScope old) => old.current != current || old.sections.join() != sections.join();
+}

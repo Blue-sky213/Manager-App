@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/noir_colors.dart';
 import '../utils/thai_date.dart';
+import '../widgets/dialogs.dart';
 import '../widgets/amount_input.dart';
 import '../widgets/mini_form.dart';
 import '../widgets/mini_segments.dart';
@@ -25,6 +26,7 @@ Future<DateTime?> _pickDay(BuildContext context, DateTime initial) => showDatePi
 Future<int?> editEntryForm(BuildContext context, WorkRepository repo,
     {MoneyEntry? entry, MoneyKind kind = MoneyKind.expense, DateTime? day, int? projectId}) async {
   final invs = await repo.investments();
+  var custom = CustomCategories.decode(await repo.workSetting(moneyCatsKey));
   if (!context.mounted) return null;
   var k = entry?.kind ?? kind;
   final amount = TextEditingController(text: entry == null ? '' : _plain(entry.amount));
@@ -37,7 +39,7 @@ Future<int?> editEntryForm(BuildContext context, WorkRepository repo,
     context,
     (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
       final c = ctx.noir;
-      final cats = k == MoneyKind.income ? incomeCategories : expenseCategories;
+      final cats = custom.all(k);
       // อ่านค่าตอนกด (ไม่ใช่ตอนวาด) กันค่าค้าง
       bool bad() => (_num(amount.text) ?? 0) <= 0;
       return MiniForm(
@@ -70,13 +72,38 @@ Future<int?> editEntryForm(BuildContext context, WorkRepository repo,
           const MiniLabel('หมวด'),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final x in cats)
-              ChoiceChip(
-                key: ValueKey('money-cat-$x'),
-                showCheckmark: false,
-                label: Text(x),
-                selected: (cat ?? cats.last) == x,
-                onSelected: (_) => setLocal(() => cat = x),
+              GestureDetector(
+                // หมวดที่ตั้งเอง: คลิกขวา / กดค้าง = เปลี่ยนชื่อ · ลบ
+                onLongPress: custom.of(k).contains(x) ? () => _editCategory(ctx, repo, k, x, (c, sel) => setLocal(() {
+                          custom = c;
+                          if (cat == x) cat = sel;
+                        })) : null,
+                onSecondaryTap: custom.of(k).contains(x) ? () => _editCategory(ctx, repo, k, x, (c, sel) => setLocal(() {
+                          custom = c;
+                          if (cat == x) cat = sel;
+                        })) : null,
+                child: ChoiceChip(
+                  key: ValueKey('money-cat-$x'),
+                  showCheckmark: false,
+                  label: Text(x),
+                  selected: (cat ?? cats.last) == x,
+                  onSelected: (_) => setLocal(() => cat = x),
+                ),
               ),
+            ActionChip(
+              key: const Key('money-cat-add'),
+              avatar: const Icon(Icons.add, size: 16),
+              label: const Text('หมวดใหม่'),
+              onPressed: () async {
+                final c2 = await _addCategory(ctx, repo, k, custom);
+                if (c2 != null) {
+                  setLocal(() {
+                    custom = c2.$1;
+                    cat = c2.$2;
+                  });
+                }
+              },
+            ),
           ]),
           const SizedBox(height: 8),
           MiniRow(
@@ -110,7 +137,7 @@ Future<int?> editEntryForm(BuildContext context, WorkRepository repo,
     }),
   );
   if (ok != true) return null;
-  final cats = k == MoneyKind.income ? incomeCategories : expenseCategories;
+  final cats = custom.all(k);
   return repo.saveEntry(MoneyEntry(
     id: entry?.id ?? 0,
     day: when,
@@ -122,6 +149,56 @@ Future<int?> editEntryForm(BuildContext context, WorkRepository repo,
     investmentId: k == MoneyKind.income ? inv : null,
     subscriptionId: entry?.subscriptionId,
   ));
+}
+
+/// เพิ่มหมวดเอง (รอบ 24) · มีรายการ "อื่น ๆ" ที่โน้ตชื่อเดียวกัน → ถามว่าจะย้ายมาไหม · คืน (หมวดทั้งหมด, หมวดที่เลือก)
+Future<(CustomCategories, String)?> _addCategory(BuildContext context, WorkRepository repo, MoneyKind k, CustomCategories custom) async {
+  final name = (await askText(context, title: 'หมวดใหม่', label: 'ชื่อหมวด', hint: 'เช่น ค่าโทรศัพท์'))?.trim();
+  if (name == null || name.isEmpty) return null;
+  if (custom.all(k).contains(name)) return (custom, name);
+  final next = custom.withList(k, [...custom.of(k), name]);
+  await repo.saveWorkSetting(moneyCatsKey, next.encode());
+  final same = [
+    for (final e in await repo.entries(DateTime(2000), DateTime(2100)))
+      if (e.kind == k && e.category == otherCategory && e.note?.trim() == name) e
+  ];
+  if (same.isNotEmpty && context.mounted) {
+    final move = await showMiniChoice<bool>(context, title: 'มีรายการ "$otherCategory · $name" อยู่ ${same.length} รายการ', items: [
+      miniChoice(true, 'ย้ายมาหมวด "$name"'),
+      miniChoice(false, 'ไม่ต้อง'),
+    ]);
+    if (move == true) {
+      for (final e in same) {
+        await repo.saveEntry(e.withCategory(name, clearNote: true));
+      }
+    }
+  }
+  return (next, name);
+}
+
+/// เปลี่ยนชื่อ / ลบหมวดที่ตั้งเอง · รายการเก่าเปลี่ยนตาม (ลบ = ย้ายไป "อื่น ๆ" ไม่หาย)
+Future<void> _editCategory(BuildContext context, WorkRepository repo, MoneyKind k, String name,
+    void Function(CustomCategories c, String? selected) done) async {
+  final pick = await showMiniChoice<String>(context, title: 'หมวด "$name"', items: [
+    miniChoice('rename', 'เปลี่ยนชื่อ'),
+    miniChoice('delete', 'ลบหมวด', detail: 'รายการเก่าย้ายไป "$otherCategory"'),
+  ]);
+  if (pick == null || !context.mounted) return;
+  var custom = CustomCategories.decode(await repo.workSetting(moneyCatsKey));
+  String? to;
+  if (pick == 'rename') {
+    if (!context.mounted) return;
+    to = (await askText(context, title: 'เปลี่ยนชื่อหมวด', label: 'ชื่อใหม่', initial: name, confirmLabel: 'บันทึก'))?.trim();
+    if (to == null || to.isEmpty || to == name) return;
+    custom = custom.withList(k, [for (final x in custom.of(k)) x == name ? to : x]);
+  } else {
+    custom = custom.withList(k, [for (final x in custom.of(k)) if (x != name) x]);
+  }
+  await repo.saveWorkSetting(moneyCatsKey, custom.encode());
+  for (final e in await repo.entries(DateTime(2000), DateTime(2100))) {
+    if (e.kind == k && e.category == name) await repo.saveEntry(e.withCategory(to ?? otherCategory));
+  }
+  done(custom, to ?? otherCategory);
 }
 
 /// เพิ่ม / แก้ค่าบริการ
