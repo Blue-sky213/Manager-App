@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 
+import '../work/pay_calc.dart' show WorkMark;
 import '../theme/noir_colors.dart';
 import '../utils/thai_date.dart';
 import '../widgets/info_card.dart';
@@ -86,7 +87,11 @@ class NotebookMonth extends StatelessWidget {
     this.onOpenDay,
     this.onOpenWeek,
     this.selected,
+    this.workMarks = const {},
   });
+
+  /// งานของแต่ละวันจากเข้างาน (รอบ 24): จุดมุมขวาบน · เขียว ทำแล้ว · ส้ม กำลังทำ / ตรวจ · แดง ขาด · จาง แผน
+  final Map<DateTime, WorkMark> workMarks;
 
   /// ดับเบิลคลิกวัน = เปิดมุมมองวัน
   final ValueChanged<DateTime>? onOpenDay;
@@ -273,7 +278,8 @@ class NotebookMonth extends StatelessWidget {
       onTap: () {
         final now = DateTime.now();
         final last = _lastTap;
-        final dbl = onOpenDay != null && last != null && last.$1 == d && now.difference(last.$2) < kDoubleTapTimeout;
+        // รอบ 24 (นัวร์ขอ แบบ MacBook): แตะครั้งแรก = เลือก (เห็นรายละเอียด) · แตะวันที่เลือกอยู่อีกครั้ง = เปิดวันนั้น
+        final dbl = onOpenDay != null && (d == selected || last != null && last.$1 == d && now.difference(last.$2) < kDoubleTapTimeout);
         _lastTap = dbl ? null : (d, now);
         if (dbl) {
           onOpenDay!(d);
@@ -304,6 +310,25 @@ class NotebookMonth extends StatelessWidget {
                       fontSize: 12, fontWeight: FontWeight.w600, color: d == today ? c.accent : c.text)),
             ),
             if (marks.isNotEmpty) Positioned(right: 3, top: 2, child: Text(marks, style: const TextStyle(fontSize: 10))),
+            if (workMarks[d] case final w?)
+              Positioned(
+                right: marks.isEmpty ? 4 : 4 + 12.0 * marks.runes.length,
+                top: 6,
+                child: Container(
+                  key: ValueKey('wm-${d.month}-${d.day}-${w.name}'),
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: switch (w) {
+                      WorkMark.done => c.good,
+                      WorkMark.now || WorkMark.check => c.warn,
+                      WorkMark.miss => c.bad,
+                      WorkMark.plan => c.amberText.withValues(alpha: 0.35),
+                    },
+                  ),
+                ),
+              ),
             // งานสำคัญ = ไอคอนหมวดเต็มช่อง (1 · ½ · ¼) · ครบแล้วจาง · ผ่านวันแล้วไม่ครบ = แดงจาง
             if (importantOf(byDay[d] ?? const []) case final imp when imp.isNotEmpty)
               Positioned.fill(

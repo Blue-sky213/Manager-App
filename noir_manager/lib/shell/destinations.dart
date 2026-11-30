@@ -47,5 +47,23 @@ const List<AppDestination> appDestinations = [
   AppDestination(label: 'ไฟล์', group: 'สรุป', icon: Icons.folder_outlined, selectedIcon: Icons.folder, page: FilesPage()),
 ];
 
-/// มือถือ: แถบล่างได้ 4 เมนู + ☰ เพิ่มเติม (ที่เหลือ)
-const phoneBarMenus = ['วันนี้', 'ปฏิทิน', 'การเรียน', 'เงิน'];
+/// เมนูหลัก 5 กลุ่ม (รอบ 24 · นัวร์อนุมัติ 30 พ.ย.) · แต่ละกลุ่มมีหน้าย่อย (ชื่อตรงกับ [appDestinations])
+/// แถบซ้าย = 5 ปุ่ม + ชื่อหน้าย่อยใต้ปุ่ม · มือถือ = 5 ปุ่มล่างพอดี (ไม่มี ☰ แล้ว)
+class MenuGroup {
+  const MenuGroup({required this.label, required this.icon, required this.selectedIcon, required this.sections});
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final List<String> sections;
+}
+
+const List<MenuGroup> menuGroups = [
+  MenuGroup(label: 'วันนี้', icon: Icons.today_outlined, selectedIcon: Icons.today, sections: ['วันนี้']),
+  MenuGroup(label: 'ปฏิทิน', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, sections: ['ปฏิทิน']),
+  MenuGroup(label: 'เรียนรู้', icon: Icons.school_outlined, selectedIcon: Icons.school, sections: ['การเรียน', 'สกิล']),
+  MenuGroup(label: 'งาน & เงิน', icon: Icons.work_outline, selectedIcon: Icons.work, sections: ['งาน', 'เงิน']),
+  MenuGroup(label: 'สรุป', icon: Icons.insights_outlined, selectedIcon: Icons.insights, sections: ['สถิติ', 'ไฟล์']),
+];
+
+/// กลุ่มของหน้า [label]
+MenuGroup groupOf(String label) => menuGroups.firstWhere((g) => g.sections.contains(label));

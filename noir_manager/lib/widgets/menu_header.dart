@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
+import '../shell/app_nav.dart' show SectionScope;
 import '../theme/noir_colors.dart';
 
 class MenuHeader extends StatelessWidget {
@@ -29,7 +30,7 @@ class MenuHeader extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(group, style: TextStyle(fontSize: 12, color: c.muted)),
-              Text(title, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: c.text)),
+              _titles(context, c),
             ]),
           ),
           ?action,
@@ -37,6 +38,27 @@ class MenuHeader extends StatelessWidget {
         if (tabs != null) ...[const SizedBox(height: 10), tabs!],
       ]),
     );
+  }
+
+  /// ชื่อหน้า + หน้าพี่น้องในกลุ่มเดียวกัน (กดสลับได้ · รอบ 24)
+  Widget _titles(BuildContext context, NoirColors c) {
+    final big = TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: c.text);
+    final scope = SectionScope.maybeOf(context);
+    if (scope == null || scope.sections.length < 2) return Text(title, style: big);
+    return Wrap(spacing: 18, crossAxisAlignment: WrapCrossAlignment.end, children: [
+      for (final s in scope.sections)
+        s == scope.current
+            ? Text(title, style: big)
+            : InkWell(
+                key: ValueKey('section-$s'),
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => scope.onSelect(s),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(s, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: c.muted)),
+                ),
+              ),
+    ]);
   }
 }
 

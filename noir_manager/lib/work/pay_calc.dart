@@ -49,7 +49,11 @@ class PayConfig {
     this.roundMin = 30,
     this.payDay = 1,
     this.extras = const [],
+    this.startMin = 8 * 60,
   });
+
+  /// เวลาเข้างานตามแผน (ใช้วาดบล็อกงานในปฏิทิน · ไม่ได้ใช้คิดเงิน)
+  final int startMin;
 
   final PayType type;
   final double monthly, daily, hourly, piece;
@@ -82,6 +86,7 @@ class PayConfig {
     double? piece,
     Set<int>? workDays,
     List<PayExtra>? extras,
+    int? startMin,
   }) =>
       PayConfig(
         type: type ?? this.type,
@@ -98,6 +103,7 @@ class PayConfig {
         roundMin: roundMin,
         payDay: payDay,
         extras: extras ?? this.extras,
+        startMin: startMin ?? this.startMin,
       );
 
   String encode() => jsonEncode({
@@ -115,6 +121,7 @@ class PayConfig {
         'round_min': roundMin,
         'pay_day': payDay,
         'extras': [for (final e in extras) e.toJson()],
+        'start_min': startMin,
       });
 
   /// อ่านไม่ได้ / ไม่มี = ค่าตั้งต้น (ตั้งไว้ให้พร้อมใช้)
@@ -139,6 +146,7 @@ class PayConfig {
         roundMin: math.max(1, i('round_min', 30)),
         payDay: i('pay_day', 1),
         extras: [for (final e in (j['extras'] as List?) ?? const []) PayExtra.fromJson((e as Map).cast<String, Object?>())],
+        startMin: i('start_min', 8 * 60),
       );
     } catch (_) {
       return const PayConfig();
@@ -408,4 +416,36 @@ String clock(int min) {
 String hrsText(int min) {
   final h = min ~/ 60, m = min % 60;
   return m == 0 ? '$h ชม.' : '$h:${m.toString().padLeft(2, '0')} ชม.';
+}
+
+/// สถานะงานของแต่ละวันในปฏิทิน (รอบ 24 · งานมาจากเข้างาน ไม่ต้องลงในปฏิทินซ้ำ)
+enum WorkMark { plan, now, done, miss, check }
+
+Map<DateTime, WorkMark> workMarks(
+    PayConfig c, List<WorkSession> sessions, Map<DateTime, AbsenceKind> absences, Iterable<DateTime> days, DateTime today) {
+  final t = dateOf(today);
+  final byDay = <DateTime, List<WorkSession>>{};
+  for (final s in sessions) {
+    (byDay[dateOf(s.day)] ??= []).add(s);
+  }
+  final out = <DateTime, WorkMark>{};
+  for (final d0 in days) {
+    final d = dateOf(d0);
+    final ss = byDay[d];
+    if (ss != null && ss.isNotEmpty) {
+      out[d] = ss.any((s) => s.open)
+          ? (isSameDate(d, t) ? WorkMark.now : WorkMark.check)
+          : ss.any(isLongSession)
+              ? WorkMark.check
+              : WorkMark.done;
+    } else if (c.timed && c.workDays.contains(d.weekday)) {
+      final a = absences[d];
+      if (a == AbsenceKind.absent) {
+        out[d] = WorkMark.miss;
+      } else if (a == null) {
+        out[d] = d.isBefore(t) ? WorkMark.check : WorkMark.plan;
+      }
+    }
+  }
+  return out;
 }

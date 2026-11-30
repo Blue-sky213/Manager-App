@@ -111,14 +111,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('nb-week-${monday.month}-${monday.day}')), findsNothing); // ออกจากเดือนแล้ว
 
-    // กลับเดือน → ดับเบิลคลิกวันนี้ → มุมมองวัน
+    // กลับเดือน → แตะวันที่เลือกอยู่ (วันนี้) อีกครั้ง → มุมมองวัน (รอบ 24: แตะแรก = เลือก · แตะซ้ำ = เปิด)
     await tester.tap(find.text('สัปดาห์').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('เดือน').last);
     await tester.pumpAndSettle();
     final cell = find.byKey(ValueKey('nb-${now.month}-${now.day}'));
-    await tester.tap(cell);
-    await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(cell);
     await tester.pumpAndSettle();
     expect(find.text('วัน'), findsWidgets);

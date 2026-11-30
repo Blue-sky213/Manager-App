@@ -14,7 +14,15 @@ class DayAgenda extends StatelessWidget {
     required this.categories,
     required this.onTap,
     this.lifeBase,
+    this.onToggle,
+    this.extraRows = const [],
   });
+
+  /// แถวเพิ่ม (นาทีเริ่ม, แถว) เช่น งานจากเข้างาน (รอบ 24) · เรียงรวมกับงานอื่นตามเวลา
+  final List<(int, Widget)> extraRows;
+
+  /// ติ๊กทำแล้ว / ยกเลิกติ๊ก ตรงแถวเลย (หน้าวันนี้ · รอบ 24) · null = ไม่มีช่องติ๊ก
+  final ValueChanged<Occurrence>? onToggle;
 
   final List<Occurrence> items;
   final Map<int, ActivityCategory> categories;
@@ -42,6 +50,7 @@ class DayAgenda extends StatelessWidget {
             category: categories[o.categoryId],
             clash: clashes.contains(o.id),
             onTap: () => onTap(o),
+            onToggle: onToggle == null ? null : () => onToggle!(o),
           ),
         ),
       if (lifeBase != null)
@@ -50,6 +59,7 @@ class DayAgenda extends StatelessWidget {
           lifeBase!.bedMinute < 12 * 60 ? lifeBase!.bedMinute + 24 * 60 : lifeBase!.bedMinute,
           _MarkerRow(minute: lifeBase!.bedMinute, text: 'นอน'),
         ),
+      ...extraRows,
     ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return Column(
@@ -161,7 +171,10 @@ class _OccurrenceRow extends StatelessWidget {
     required this.category,
     required this.onTap,
     this.clash = false,
+    this.onToggle,
   });
+
+  final VoidCallback? onToggle;
 
   /// เวลาทับกับงานอื่นในวันเดียวกัน → กรอบแดง + ป้าย "ทับเวลา"
   final bool clash;
@@ -266,7 +279,15 @@ class _OccurrenceRow extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (icon != null) Icon(icon, size: 20, color: o.status == OccurrenceStatus.done ? c.good : fg),
+                        if (onToggle != null && (o.status == OccurrenceStatus.planned || o.status == OccurrenceStatus.done))
+                          Checkbox(
+                            key: ValueKey('tick-${o.id}'),
+                            value: o.status == OccurrenceStatus.done,
+                            onChanged: (_) => onToggle!(),
+                            visualDensity: VisualDensity.compact,
+                          )
+                        else if (icon != null)
+                          Icon(icon, size: 20, color: o.status == OccurrenceStatus.done ? c.good : fg),
                       ],
                     ),
                   ),

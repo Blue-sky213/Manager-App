@@ -10,6 +10,8 @@ import 'package:noir_manager/calendar/calendar_repository.dart';
 import 'package:noir_manager/calendar/memory_calendar_repository.dart';
 import 'package:noir_manager/utils/thai_date.dart';
 
+import 'nav_helper.dart';
+
 /// เปิดแอปด้วยข้อมูลใน RAM (ไม่แตะไฟล์ฐานข้อมูลจริง)
 Widget buildApp({CalendarRepository? calendar}) => NoirManagerApp(
       studyRepository: MemoryStudyRepository.seeded(),
@@ -90,8 +92,7 @@ void main() {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('การเรียน').last); // ปุ่มใน Bottom bar
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'การเรียน'); // แถบล่าง › เรียนรู้
 
     expect(find.text('แผน 4 ปี'), findsWidgets);
     expect(tester.takeException(), isNull); // ไม่มี error ล้นจอ

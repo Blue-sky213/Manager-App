@@ -39,6 +39,9 @@ class _FinancePageState extends State<FinancePage> {
   WorkRepository? _repo;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   List<MoneyEntry> _all = const []; // 12 เดือนล่าสุด (สรุป + คืนทุน + กราฟ)
+  List<MoneyEntry> _every = const []; // ทุกรายการ (เงินสะสม · รอบ 24)
+  double _opening = 0;
+  String? _filter; // แท็บรายการ: กรองหมวด
   List<Subscription> _subs = const [];
   List<Investment> _invs = const [];
   double? _budget;
@@ -72,10 +75,13 @@ class _FinancePageState extends State<FinancePage> {
     final subs = await repo.subscriptions();
     final invs = await repo.investments();
     final budget = double.tryParse(await _cal!.getSetting(subBudgetKey) ?? '');
+    final opening = double.tryParse(await repo.workSetting(moneyOpeningKey) ?? '') ?? 0;
     final projects = await repo.projects();
     final pays = {for (final pj in projects) pj.id: await repo.payments(pj.id)};
     if (!mounted) return;
     setState(() {
+      _every = all;
+      _opening = opening;
       _all = [for (final e in all) if (!e.day.isBefore(from) && !e.day.isAfter(to) || e.investmentId != null) e];
       _subs = subs;
       _invs = invs;
@@ -85,7 +91,10 @@ class _FinancePageState extends State<FinancePage> {
   }
 
   void _shift(int months) {
-    setState(() => _month = DateTime(_month.year, _month.month + months));
+    setState(() {
+      _month = DateTime(_month.year, _month.month + months);
+      _filter = null;
+    });
     _load();
   }
 
@@ -122,6 +131,15 @@ class _FinancePageState extends State<FinancePage> {
     final v = parseAmount(c.text);
     await _cal!.setSetting(subBudgetKey, v == null || v <= 0 ? '' : '$v');
     await _load();
+  }
+
+  /// ยอดตั้งต้นของเงินสะสม (เงินที่มีก่อนเริ่มจด)
+  Future<void> _editOpening() async {
+    final t = await askText(context,
+        title: 'ยอดตั้งต้น (เงินที่มีก่อนเริ่มจด)', label: 'บาท', initial: _opening == 0 ? '' : formatAmount(_opening), confirmLabel: 'บันทึก');
+    if (t == null) return;
+    final v = parseAmount(t) ?? 0;
+    await _repo!.saveWorkSetting(moneyOpeningKey, v == 0 ? null : '$v');
   }
 
   @override
@@ -161,7 +179,8 @@ class _FinancePageState extends State<FinancePage> {
       Wrap(spacing: 12, runSpacing: 12, children: [
         _kpi(c, 'รายรับ', baht(sum.income), c.good, key: 'kpi-in'),
         _kpi(c, 'รายจ่าย', baht(sum.expense), c.bad, key: 'kpi-out'),
-        _kpi(c, 'คงเหลือ', baht(sum.net), sum.net >= 0 ? c.text : c.bad, key: 'kpi-net'),
+        _kpi(c, 'คงเหลือเดือนนี้', baht(sum.net), sum.net >= 0 ? c.text : c.bad, key: 'kpi-net'),
+        _totalKpi(c),
       ]),
       const SizedBox(height: 16),
       _todoCard(context, c, repo, today),
@@ -180,10 +199,44 @@ class _FinancePageState extends State<FinancePage> {
       ),
       ],
       if (view == MoneyView.entries) ...[
-      Text('รายการเดือนนี้ · ${monthRows.length}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text)),
-      const SizedBox(height: 4),
+      // รอบ 24: แถบรวม รับ · จ่าย · คงเหลือ + กรองหมวด (เห็นยอดรวมหมวดนั้น)
+      Container(
+        key: const Key('money-sumbar'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
+        child: Wrap(spacing: 18, runSpacing: 4, children: [
+          Text.rich(TextSpan(children: [const TextSpan(text: 'รายรับ '), TextSpan(text: baht(sum.income), style: TextStyle(color: c.good, fontWeight: FontWeight.w600))])),
+          Text.rich(TextSpan(children: [const TextSpan(text: 'รายจ่ายรวม '), TextSpan(text: baht(sum.expense), style: TextStyle(color: c.bad, fontWeight: FontWeight.w600))])),
+          Text.rich(TextSpan(children: [const TextSpan(text: 'คงเหลือ '), TextSpan(text: baht(sum.net), style: const TextStyle(fontWeight: FontWeight.w600))])),
+          Text('${monthRows.length} รายการ', style: TextStyle(color: c.muted)),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      if (monthRows.isNotEmpty)
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          ChoiceChip(
+            key: const Key('money-filter-all'),
+            showCheckmark: false,
+            label: const Text('ทั้งหมด'),
+            selected: _filter == null,
+            onSelected: (_) => setState(() => _filter = null),
+          ),
+          for (final cat in {for (final e in monthRows) e.category})
+            ChoiceChip(
+              key: ValueKey('money-filter-$cat'),
+              showCheckmark: false,
+              label: Text(() {
+                final out = monthRows.where((e) => e.category == cat && e.kind == MoneyKind.expense).fold(0.0, (a, e) => a + e.amount);
+                return out > 0 ? '$cat  ${baht(out)}' : cat;
+              }()),
+              selected: _filter == cat,
+              onSelected: (_) => setState(() => _filter = _filter == cat ? null : cat),
+            ),
+        ]),
+      const SizedBox(height: 6),
       if (monthRows.isEmpty) Text('ยังไม่มี · กด "จดรายการ"', style: TextStyle(fontSize: 12, color: c.muted)),
-      for (final e in monthRows) _entryRow(context, c, repo, e),
+      for (final e in monthRows)
+        if (_filter == null || e.category == _filter) _entryRow(context, c, repo, e),
       ],
       if (view == MoneyView.subs) _subsCard(context, c, repo, today),
       if (view == MoneyView.invest) _invCard(context, c, repo, today),
@@ -266,6 +319,31 @@ class _FinancePageState extends State<FinancePage> {
                 SizedBox(width: 76, child: Text(baht(v), textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: c.muted))),
               ]),
             ),
+        ]),
+      ),
+    );
+  }
+
+  /// เงินสะสม = ยอดตั้งต้น + คงเหลือทุกเดือนจนถึงเดือนนี้ · เดือนอนาคต = คาดการณ์ · แตะ = ใส่ยอดตั้งต้น
+  Widget _totalKpi(NoirColors c) {
+    final total = cumulativeBalance(_every, _month, opening: _opening);
+    final prev = cumulativeBalance(_every, DateTime(_month.year, _month.month - 1), opening: _opening);
+    final now = DateTime.now();
+    final future = _month.isAfter(DateTime(now.year, now.month));
+    return InkWell(
+      key: const Key('kpi-total'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: _editOpening,
+      child: Container(
+        width: 240,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: c.navBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.accent.withValues(alpha: 0.6))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(future ? 'เงินสะสม · คาดการณ์' : 'เงินสะสม', style: TextStyle(fontSize: 12, color: future ? c.warn : c.muted)),
+          const SizedBox(height: 4),
+          Text(baht(total), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: total >= 0 ? c.text : c.bad)),
+          Text('ยกมา ${baht(prev)} + เดือนนี้ ${baht(total - prev)}', style: TextStyle(fontSize: 11, color: c.muted)),
         ]),
       ),
     );

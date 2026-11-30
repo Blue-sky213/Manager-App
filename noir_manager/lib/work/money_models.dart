@@ -1,6 +1,8 @@
 /// การเงิน (รอบ 8D): รายรับ / รายจ่าย · ค่าบริการรายเดือน (ติ๊กตัดเงินแล้ว) · เงินลงทุน → คืนทุน
 library;
 
+import 'dart:convert';
+
 enum MoneyKind { income, expense }
 
 class MoneyEntry {
@@ -31,6 +33,19 @@ class MoneyEntry {
   final int? subscriptionId;
 
   double get signed => kind == MoneyKind.income ? amount : -amount;
+
+  /// ย้ายหมวด (เปลี่ยนชื่อ / ลบหมวด / ย้ายจาก "อื่น ๆ") · [clearNote] = ล้างโน้ตที่ซ้ำกับชื่อหมวด
+  MoneyEntry withCategory(String c, {bool clearNote = false}) => MoneyEntry(
+        id: id,
+        day: day,
+        kind: kind,
+        amount: amount,
+        category: c,
+        note: clearNote ? null : note,
+        projectId: projectId,
+        investmentId: investmentId,
+        subscriptionId: subscriptionId,
+      );
 }
 
 enum BillCycle { monthly, yearly }
@@ -75,6 +90,48 @@ class Investment {
 
 const expenseCategories = ['อาหาร', 'เดินทาง', 'ค่าบริการ', 'อุปกรณ์', 'วัสดุ / ค่าแรง', 'บ้าน', 'อื่น ๆ'];
 const incomeCategories = ['งานรับจ้าง', 'งวดงาน', 'ขายของ', 'สปอนเซอร์', 'เงินเดือน', 'อื่น ๆ'];
+
+/// หมวดที่ผู้ใช้ตั้งเอง (รอบ 24) · เก็บใน setting [moneyCatsKey] เป็น JSON {"expense": [...], "income": [...]}
+const moneyCatsKey = 'money_categories';
+
+/// ยอดตั้งต้นของเงินสะสม (เงินที่มีก่อนเริ่มจด) · setting
+const moneyOpeningKey = 'money_opening';
+
+const otherCategory = 'อื่น ๆ';
+
+class CustomCategories {
+  const CustomCategories({this.expense = const [], this.income = const []});
+  final List<String> expense;
+  final List<String> income;
+
+  List<String> of(MoneyKind k) => k == MoneyKind.income ? income : expense;
+
+  /// หมวดทั้งหมดของประเภทนั้น: ของแอป → ที่ตั้งเอง → "อื่น ๆ" ท้ายสุดเสมอ
+  List<String> all(MoneyKind k) {
+    final base = k == MoneyKind.income ? incomeCategories : expenseCategories;
+    return [
+      for (final x in base) if (x != otherCategory) x,
+      for (final x in of(k)) if (!base.contains(x)) x,
+      otherCategory,
+    ];
+  }
+
+  CustomCategories withList(MoneyKind k, List<String> list) =>
+      k == MoneyKind.income ? CustomCategories(expense: expense, income: list) : CustomCategories(expense: list, income: income);
+
+  String encode() => jsonEncode({'expense': expense, 'income': income});
+
+  static CustomCategories decode(String? raw) {
+    if (raw == null || raw.isEmpty) return const CustomCategories();
+    try {
+      final j = jsonDecode(raw) as Map<String, Object?>;
+      List<String> l(String k) => [for (final x in (j[k] as List?) ?? const []) '$x'];
+      return CustomCategories(expense: l('expense'), income: l('income'));
+    } catch (_) {
+      return const CustomCategories();
+    }
+  }
+}
 
 /// งบค่าบริการรวมต่อเดือน (setting)
 const subBudgetKey = 'sub_budget';

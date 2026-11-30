@@ -8,6 +8,8 @@ import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/pages/settings_layout.dart';
 import 'package:noir_manager/widgets/device_preview.dart';
 
+import 'nav_helper.dart';
+
 /// จำลองจอมือถือ / แท็บเล็ตบนคอม: ทุกอุปกรณ์ × แนวตั้ง / แนวนอน ต้องไม่ล้นจอ
 void main() {
   tearDown(() => devicePreview.value = (id: null, landscape: false));
@@ -94,8 +96,7 @@ void main() {
       calendarRepository: MemoryCalendarRepository(),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').last);
-    await tester.pumpAndSettle();
+    await openMenu(tester, 'การเรียน');
     await tester.tap(find.text('รายวิชา'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -114,13 +115,3 @@ void main() {
   });
 }
 
-/// เปิดเมนู: มือถือ = เมนูที่ไม่อยู่บนแถบล่างอยู่ใน ☰ เพิ่มเติม (รอบ 9A)
-Future<void> openMenu(WidgetTester tester, String p) async {
-  if (find.text(p).evaluate().isEmpty) {
-    await tester.tap(find.byKey(const Key('nav-more')));
-    await tester.pumpAndSettle();
-  }
-  await tester.ensureVisible(find.text(p).last); // แถบซ้ายเลื่อนได้บนจอเตี้ย
-  await tester.tap(find.text(p).last);
-  await tester.pumpAndSettle();
-}
