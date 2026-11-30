@@ -116,7 +116,7 @@ void main() {
       expect(find.byKey(ValueKey('group-$g')), findsOneWidget, reason: g);
     }
     expect(find.byKey(const Key('today-money')), findsOneWidget); // หน้าวันนี้มีการ์ดเงิน
-    expect(find.byKey(const Key('checkin-card')), findsOneWidget); // + ปุ่มเข้างาน
+    expect(find.byKey(const Key('work-card')).hitTestable(), findsOneWidget); // + ปุ่มเข้างาน
     await tester.tap(find.byKey(const ValueKey('group-งาน & เงิน')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('section-เงิน')).hitTestable());

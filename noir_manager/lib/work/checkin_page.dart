@@ -382,7 +382,7 @@ class _CheckinViewState extends State<CheckinView> {
           textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.good)));
     }
     return Container(
-      key: const Key('checkin-card'),
+      key: const Key('work-card'),
       padding: const EdgeInsets.all(18),
       decoration: _box(c),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
