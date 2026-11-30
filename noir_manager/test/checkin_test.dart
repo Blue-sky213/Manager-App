@@ -226,4 +226,33 @@ void main() {
     expect(find.byKey(const Key('checkin-list')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('ลืมกดเลิกงาน: รอบยาวเกิน 16 ชม. ยังไม่นับเงิน · วันนั้นไม่ถูกถามว่าขาดงาน', () {
+    final long = WorkSession(day: DateTime(2026, 11, 27), startMin: hm('08:00'), endMin: hm('08:00') + 64 * 60);
+    expect(isLongSession(long), isTrue);
+    expect(isLongSession(ws(24, '03:30', '17:30')), isFalse);
+    final m = month([long, ws(24, '08:00', '17:00')]);
+    expect(m.pay, 15000); // OT ปลอม 56 ชม. ไม่ถูกนับ
+    expect(m.unresolved, isNot(contains(DateTime(2026, 11, 27))));
+  });
+
+  testWidgets('ลืมกดเลิกงานตั้งแต่วันก่อน → ปุ่มใหญ่เปลี่ยนเป็น "ใส่เวลาเลิกงาน" · รอบยาวผิดปกติขึ้นการ์ดให้แก้', (tester) async {
+    tester.view.physicalSize = const Size(1300, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final cal = MemoryCalendarRepository();
+    await cal.workRepo.saveWorkSession(WorkSession(day: DateTime(2026, 11, 27), startMin: hm('08:10')));
+    await cal.workRepo.saveWorkSession(WorkSession(day: DateTime(2026, 11, 25), startMin: hm('08:00'), endMin: hm('08:00') + 30 * 60));
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.of(themeChoices.first),
+      home: CalendarScope(repository: cal, child: Scaffold(body: CheckinView(clock: () => DateTime(2026, 11, 30, 15, 51)))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('checkin-fix-out')), findsOneWidget);
+    expect(find.byKey(const Key('checkin-out')), findsNothing);
+    expect(find.byKey(const Key('checkin-in')), findsNothing);
+    expect(find.byKey(const Key('checkin-long')), findsOneWidget);
+    expect(find.textContaining('ลืมกดเลิกงานของ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

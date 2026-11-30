@@ -247,6 +247,11 @@ DayResult calcDay(PayConfig c, DateTime day, List<WorkSession> sessions, {int? n
   );
 }
 
+/// รอบเดียวเกินนี้ = น่าจะลืมกดเลิกงาน (รอบ 23B · นัวร์ลืมกด รันไป 64 ชม.) → ถามก่อนบันทึก + เตือนให้ตรวจ
+const longSessionMin = 16 * 60;
+
+bool isLongSession(WorkSession s) => !s.open && s.endMin! - s.startMin > longSessionMin;
+
 /// เวลาเลิกงานที่ครบชั่วโมงปกติ (รวมพัก) · [extraMin] = ชั่วโมงติดลบที่อยากชดเชยวันนี้
 int finishAt(PayConfig c, int startMin, {int extraMin = 0}) =>
     startMin + c.normalMin + extraMin + (c.normalMin + extraMin >= c.breakAfterMin ? c.breakMin : 0);
@@ -296,7 +301,8 @@ MonthResult calcMonth(
   final t = dateOf(today);
   final byDay = <DateTime, List<WorkSession>>{};
   for (final s in sessions) {
-    if (s.day.year == year && s.day.month == month) (byDay[dateOf(s.day)] ??= []).add(s);
+    // รอบยาวผิดปกติ (ลืมกดเลิก) ยังไม่นับเงิน จนกว่าจะแก้เวลา · กันเงินพุ่งจาก OT ปลอม
+    if (s.day.year == year && s.day.month == month && !isLongSession(s)) (byDay[dateOf(s.day)] ??= []).add(s);
   }
   // สลับวันหยุดอัตโนมัติ (นัวร์ 24 พ.ย.): ทำงานวันหยุดในเดือนที่มีวันขาดงาน = ทำแทนวันนั้นก่อนเสมอ
   // กันการหยุดวันธรรมดาแล้วมาทำวันหยุดเพื่อได้ OT มากกว่า · เหลือวันหยุดที่ไม่มีวันขาดให้แทน = อัตราวันหยุด
@@ -323,6 +329,7 @@ MonthResult calcMonth(
     free.remove(first);
   }
   final compDays = swapOf.values.toSet();
+  final anyOn = {for (final s in sessions) dateOf(s.day)};
   final days = <DateTime, DayResult>{};
   final absent = <DateTime>[], compensated = <DateTime>[], unresolved = <DateTime>[];
   var ot = 0, shortDed = 0, normal = 0, holN = 0, holOT = 0, worked = 0, pieces = 0;
@@ -336,7 +343,7 @@ MonthResult calcMonth(
       final a = absences[day];
       if (a == AbsenceKind.absent) {
         (compDays.contains(day) ? compensated : absent).add(day);
-      } else if (a == null && c.workDays.contains(day.weekday) && day.isBefore(t) && c.timed) {
+      } else if (a == null && !anyOn.contains(day) && c.workDays.contains(day.weekday) && day.isBefore(t) && c.timed) {
         unresolved.add(day);
       }
       continue;
