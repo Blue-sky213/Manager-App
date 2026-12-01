@@ -139,6 +139,8 @@ class _MenuTabsState<T> extends State<MenuTabs<T>> {
       if (scope.sideTabs) return const SizedBox.shrink();
     }
     final c = context.noir;
+    // จอเตี้ย (มือถือแนวนอน) = แท็บเตี้ยลง ไม่ให้หัวหน้ากินที่เนื้อหาจนล้น
+    final short = MediaQuery.sizeOf(context).height < 500;
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
       child: Wrap(spacing: 18, runSpacing: 2, children: [
@@ -147,9 +149,9 @@ class _MenuTabsState<T> extends State<MenuTabs<T>> {
             key: ValueKey('tab-$label'),
             onTap: () => widget.onChanged(v),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 44), // พื้นที่แตะพอสำหรับนิ้ว
+              constraints: BoxConstraints(minHeight: short ? 0 : 44), // พื้นที่แตะพอสำหรับนิ้ว
               alignment: Alignment.center,
-              padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
+              padding: EdgeInsets.symmetric(vertical: short ? 6 : 10),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: v == widget.value ? c.accent : Colors.transparent, width: 2)),
               ),
