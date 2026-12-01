@@ -29,13 +29,13 @@ class AppDestination {
 /// เมนูหลัก (รอบ 9A) · จัดเป็นกลุ่ม · เมนูใน [hiddenMenus] ไม่โชว์
 /// อยากเพิ่ม/ย้ายเมนู แก้ที่นี่ที่เดียว ทั้งแถบซ้ายและแถบล่างเปลี่ยนตาม
 const List<AppDestination> appDestinations = [
-  AppDestination(label: 'วันนี้', group: 'ทุกวัน', icon: Icons.today_outlined, selectedIcon: Icons.today, page: TodayPage()),
+  AppDestination(label: 'วันนี้', group: 'วันนี้', icon: Icons.today_outlined, selectedIcon: Icons.today, page: TodayPage()),
   AppDestination(
-      label: 'ปฏิทิน', group: 'ทุกวัน', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, page: CalendarPage()),
+      label: 'ปฏิทิน', group: 'ปฏิทิน', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, page: CalendarPage()),
   AppDestination(
-      label: 'การเรียน', group: 'พัฒนาตัวเอง', icon: Icons.school_outlined, selectedIcon: Icons.school, page: LearnPage()),
+      label: 'การเรียน', group: 'เรียนรู้', icon: Icons.school_outlined, selectedIcon: Icons.school, page: LearnPage()),
   AppDestination(
-      label: 'สกิล', group: 'พัฒนาตัวเอง', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome, page: SkillMenuPage()),
+      label: 'สกิล', group: 'เรียนรู้', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome, page: SkillMenuPage()),
   AppDestination(label: 'งาน', group: 'งาน & เงิน', icon: Icons.work_outline, selectedIcon: Icons.work, page: WorkPage()),
   AppDestination(
       label: 'เงิน',

@@ -34,6 +34,9 @@ class AppShell extends StatefulWidget {
   /// ความกว้างที่ใช้แบ่ง "จอกว้าง" กับ "จอแคบ" (หน่วย logical pixel)
   static const double wideBreakpoint = 720;
 
+  /// กว้างตั้งแต่นี้ = แท็บย่อยเป็นคอลัมน์ยาวลงมาข้างแถบซ้าย (รอบ 25)
+  static const double sideTabsBreakpoint = 1100;
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
@@ -164,23 +167,27 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    // IndexedStack = เก็บทุกหน้าไว้ แต่โชว์ทีละหน้า → สลับเมนูแล้วหน้าเดิมไม่ถูกรีเซ็ต
-    final body = IndexedStack(
-      index: _index,
-      children: [
-        for (final d in appDestinations)
-          SectionScope(
-            sections: [for (final s in groupOf(d.label).sections) if (!hiddenMenus.value.contains(s)) s],
-            current: d.label,
-            onSelect: (s) => _userSelect(appDestinations.indexWhere((x) => x.label == s)),
-            child: d.page,
-          ),
-      ],
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= AppShell.wideBreakpoint;
+        // รอบ 25: จอคอมกว้างพอ → แท็บของหน้าไปอยู่คอลัมน์ที่ 2 · แคบกว่านี้แท็บอยู่ใต้หัวหน้า
+        final sideTabs = constraints.maxWidth >= AppShell.sideTabsBreakpoint;
+        final groupNow = groupOf(appDestinations[_index].label);
+        // IndexedStack = เก็บทุกหน้าไว้ แต่โชว์ทีละหน้า → สลับเมนูแล้วหน้าเดิมไม่ถูกรีเซ็ต
+        final body = IndexedStack(
+          index: _index,
+          children: [
+            for (final d in appDestinations)
+              SectionScope(
+                sections: [for (final s in groupOf(d.label).sections) if (!hiddenMenus.value.contains(s)) s],
+                current: d.label,
+                groupLabel: groupOf(d.label).label,
+                sideTabs: sideTabs,
+                onSelect: (s) => _userSelect(appDestinations.indexWhere((x) => x.label == s)),
+                child: d.page,
+              ),
+          ],
+        );
 
         if (isWide) {
           return Scaffold(
@@ -195,6 +202,9 @@ class _AppShellState extends State<AppShell> {
                   onToggleTheme: widget.onToggleTheme,
                   onSettings: _openSettings,
                 ),
+                if (sideTabs)
+                  for (final (g, idx) in _groups)
+                    if (g == groupNow) _TabColumn(sections: idx, selectedIndex: _index, onSection: _userSelect),
                 Expanded(child: body),
               ],
             ),
@@ -222,6 +232,8 @@ class _AppShellState extends State<AppShell> {
             final sel = groups.indexWhere((g) => g.$2.contains(_index));
             return NavigationBar(
               key: const Key('nav-bar'),
+              // มินิมอล (รอบ 25): ชื่อโชว์เฉพาะปุ่มที่เลือก · ปุ่มอื่นเหลือไอคอน (กดค้าง = ชื่อ)
+              labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
               selectedIndex: sel < 0 ? 0 : sel,
               onDestinationSelected: (k) => _selectGroup(groups[k].$1, groups[k].$2),
               destinations: [
@@ -278,14 +290,13 @@ class _Sidebar extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
                 child: Text('Noir Manager', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: c.text)),
               ),
-              // รอบ 24: 5 กลุ่ม · หน้าย่อยเป็นชื่อเล็กใต้ปุ่มกลุ่ม (กดตรงไปได้)
+              // รอบ 25: แถบซ้ายชั้นเดียว = 5 กลุ่ม · หน้าย่อย + แท็บอยู่คอลัมน์ถัดไป
               for (final (g, idx) in groups)
                 _GroupItem(
                   group: g,
                   sections: idx,
                   selectedIndex: selectedIndex,
                   onGroup: () => onGroup(g, idx),
-                  onSection: onSelect,
                 ),
               const Spacer(), // ดันปุ่มตั้งค่า + สลับธีมลงไปล่างสุด
               // รอบ 21: สถานะบัญชี (ออนไลน์ / กำลังบันทึก / ออฟไลน์ · รอส่ง)
@@ -327,21 +338,18 @@ class _GroupItem extends StatelessWidget {
     required this.sections,
     required this.selectedIndex,
     required this.onGroup,
-    required this.onSection,
   });
 
   final MenuGroup group;
   final List<int> sections;
   final int selectedIndex;
   final VoidCallback onGroup;
-  final ValueChanged<int> onSection;
 
   @override
   Widget build(BuildContext context) {
     final c = context.noir;
     final selected = sections.contains(selectedIndex);
     final fg = selected ? c.navText : c.muted;
-    final multi = group.sections.length > 1;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -354,7 +362,7 @@ class _GroupItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             onTap: onGroup,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(12, 9, 12, multi ? 2 : 9),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(children: [
                 Icon(selected ? group.selectedIcon : group.icon, size: 20, color: fg),
                 const SizedBox(width: 12),
@@ -368,29 +376,91 @@ class _GroupItem extends StatelessWidget {
               ]),
             ),
           ),
-          if (multi)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(44, 0, 8, 6),
-              child: Wrap(spacing: 4, children: [
-                for (final i in sections)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => onSection(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                      child: Text(
-                        appDestinations[i].label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: i == selectedIndex ? c.navText : c.muted,
-                          fontWeight: i == selectedIndex ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
         ]),
+      ),
+    );
+  }
+}
+
+/// คอลัมน์ที่ 2 (รอบ 25 · นัวร์อนุมัติ v3): หัวข้อ (หน้าย่อย) → แท็บของหน้านั้น ยาวลงมา
+/// หัวข้อ = ตัวหนา + จุดสี + เส้นคั่น · แท็บ = เยื้องเข้า + เส้นนำทางซ้าย (นัวร์: "หัวข้อกับหัวข้อย่อยแยกกันไม่ออก")
+class _TabColumn extends StatelessWidget {
+  const _TabColumn({required this.sections, required this.selectedIndex, required this.onSection});
+
+  final List<int> sections;
+  final int selectedIndex;
+  final ValueChanged<int> onSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.noir;
+    return ListenableBuilder(
+      listenable: pageTabs,
+      builder: (context, _) {
+        // กลุ่มหน้าเดียวที่ไม่มีแท็บ (วันนี้ · ปฏิทิน) = ไม่ต้องมีคอลัมน์
+        if (sections.length < 2 && pageTabs[appDestinations[sections.first].label] == null) return const SizedBox.shrink();
+        return Container(
+          key: const Key('tab-column'),
+          width: 200,
+          decoration: BoxDecoration(color: c.bg, border: Border(right: BorderSide(color: c.line))),
+          child: ListView(padding: const EdgeInsets.fromLTRB(10, 22, 10, 16), children: [
+            for (final (n, i) in sections.indexed) ...[
+              if (n > 0) Padding(padding: const EdgeInsets.fromLTRB(6, 10, 6, 10), child: Divider(height: 1, color: c.line)),
+              _heading(c, i),
+              if (pageTabs[appDestinations[i].label] case final e?)
+                Container(
+                  margin: const EdgeInsets.only(left: 12, top: 2),
+                  padding: const EdgeInsets.only(left: 6),
+                  decoration: BoxDecoration(border: Border(left: BorderSide(color: c.line))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (k, label) in e.labels.indexed) _tab(c, i, e, k, label),
+                  ]),
+                ),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _heading(NoirColors c, int i) {
+    final label = appDestinations[i].label;
+    return InkWell(
+      key: ValueKey('section-$label'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => onSection(i),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(3))),
+          const SizedBox(width: 8),
+          Flexible(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.text))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _tab(NoirColors c, int i, PageTabsEntry e, int k, String label) {
+    final on = i == selectedIndex && k == e.index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
+        color: on ? c.surface2 : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          key: ValueKey('tab-$label'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () {
+            if (i != selectedIndex) onSection(i);
+            e.select(k);
+          },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+            decoration: on ? BoxDecoration(border: Border(left: BorderSide(color: c.accent, width: 3))) : null,
+            child: Text(label,
+                style: TextStyle(fontSize: 14, color: on ? c.text : c.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400)),
+          ),
+        ),
       ),
     );
   }

@@ -75,7 +75,7 @@ class _LearnPageState extends State<LearnPage> {
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       MenuHeader(
-        group: 'พัฒนาตัวเอง',
+        group: 'เรียนรู้',
         title: 'การเรียน',
         tabs: MenuTabs<LearnTab>(
           key: const Key('learn-tabs'),
