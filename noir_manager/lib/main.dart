@@ -14,6 +14,7 @@ import 'sync/cloud_sync.dart';
 import 'sync/sticker_files.dart' show localStickerDir;
 import 'sync/google_login.dart' show takeAuthFragment;
 import 'sync/phone_sync.dart';
+import 'shell/web_context_menu.dart';
 
 /// จุดเริ่มต้นของแอป: Dart เรียกฟังก์ชัน main() เป็นอย่างแรกเสมอ
 ///
@@ -21,6 +22,8 @@ import 'sync/phone_sync.dart';
 Future<void> main() async {
   // ต้องเรียกก่อนใช้ plugin ใด ๆ (path_provider, sqflite) ก่อน runApp
   WidgetsFlutterBinding.ensureInitialized();
+  // เว็บ: คลิกขวา = เมนูของแอปอย่างเดียว (ไม่ให้เมนู Chrome ขึ้นซ้อน)
+  await useAppContextMenuOnly();
 
   // เว็บเพิ่งกลับมาจาก Google → เก็บ token + ล้างแถบที่อยู่ก่อน Flutter อ่านลิงก์ (รอบ 19)
   final googleBack = takeAuthFragment();
