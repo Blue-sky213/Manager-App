@@ -13,6 +13,8 @@ import 'package:noir_manager/skills/skill_repository.dart';
 import 'package:noir_manager/skills/skill_tree.dart';
 import 'package:noir_manager/skills/sqlite_skill_repository.dart';
 
+import 'nav_helper.dart';
+
 final today = DateTime(2026, 11, 16);
 
 Skill sk(int id, String name, {int? branch, SkillStatus status = SkillStatus.active}) =>
@@ -185,7 +187,7 @@ void main() {
     final repo = cal.skillRepo;
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('สกิล').first);
+    await openMenu(tester, 'สกิล');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tab-แผนผัง')), findsOneWidget);
 

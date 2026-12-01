@@ -8,6 +8,8 @@ import 'package:noir_manager/data/demo_term.dart';
 import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/study/timetable_sim.dart';
 
+import 'nav_helper.dart';
+
 void main() {
   test('แบ่งชั่วโมง: คาบละ ≤ 2 ชม. · ชั่วโมงต่อสัปดาห์ตามหน่วยกิต ไม่เกิน 4', () async {
     expect(splitHours(3), [2, 1]);
@@ -111,7 +113,7 @@ void main() {
 
     await tester.pumpWidget(NoirManagerApp(studyRepository: study, calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-ตารางเรียน'))); // รอบ 9A: แท็บในหน้าการเรียน
     await tester.pumpAndSettle();

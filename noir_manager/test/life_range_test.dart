@@ -8,6 +8,8 @@ import 'package:noir_manager/calendar/memory_calendar_repository.dart';
 import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/utils/thai_date.dart';
 
+import 'nav_helper.dart';
+
 void main() {
   testWidgets('งานเพิ่งเริ่มเมื่อวาน → เดือน: "มีข้อมูลตั้งแต่ … นับได้ 2 วัน"', (tester) async {
     tester.view.physicalSize = const Size(1400, 2000);
@@ -20,7 +22,7 @@ void main() {
     await cal.addActivity(NewActivity(name: 'งานเมื่อวาน', categoryId: cat, importance: 2, timed: false, day: y));
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('สถิติ').last);
+    await openMenu(tester, 'สถิติ');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('tab-ชีวิต')));
     await tester.tap(find.byKey(const ValueKey('tab-ชีวิต')));

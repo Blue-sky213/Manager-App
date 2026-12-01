@@ -11,6 +11,8 @@ import 'package:noir_manager/work/money_models.dart';
 import 'package:noir_manager/work/project_calc.dart';
 import 'package:noir_manager/work/project_models.dart';
 
+import 'nav_helper.dart';
+
 final today = DateTime(2026, 11, 16);
 DateTime d(int add) => today.add(Duration(days: add));
 
@@ -92,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // งาน › ภาพรวม
-    await tester.tap(find.text('งาน').first);
+    await openMenu(tester, 'งาน');
     await tester.pumpAndSettle();
     expect((tester.widget(find.byKey(const Key('work-kpi-doing'))) as Text).data, '1');
     expect((tester.widget(find.byKey(const Key('work-kpi-pending'))) as Text).data, '฿40,000');
