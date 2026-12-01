@@ -198,7 +198,6 @@ class _AppShellState extends State<AppShell> {
                   groups: _groups,
                   onGroup: _selectGroup,
                   selectedIndex: _index,
-                  onSelect: _userSelect,
                   isDark: widget.isDark,
                   onToggleTheme: widget.onToggleTheme,
                   onSettings: _openSettings,
@@ -255,7 +254,6 @@ class _Sidebar extends StatelessWidget {
     required this.groups,
     required this.onGroup,
     required this.selectedIndex,
-    required this.onSelect,
     required this.isDark,
     required this.onToggleTheme,
     required this.onSettings,
@@ -265,7 +263,6 @@ class _Sidebar extends StatelessWidget {
   final List<(MenuGroup, List<int>)> groups;
   final void Function(MenuGroup, List<int>) onGroup;
   final int selectedIndex;
-  final ValueChanged<int> onSelect;
   final bool isDark;
   final VoidCallback onToggleTheme;
 
@@ -456,7 +453,9 @@ class _TabColumn extends StatelessWidget {
             e.select(k);
           },
           child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+            constraints: const BoxConstraints(minHeight: 44),
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
             decoration: on ? BoxDecoration(border: Border(left: BorderSide(color: c.accent, width: 3))) : null,
             child: Text(label,
                 style: TextStyle(fontSize: 14, color: on ? c.text : c.muted, fontWeight: on ? FontWeight.w600 : FontWeight.w400)),

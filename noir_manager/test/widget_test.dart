@@ -508,7 +508,7 @@ void main() {
     // ย้อนอีกครั้ง → กลับหน้าวิชาที่มาตอนแรก
     appBack.handle();
     await tester.pumpAndSettle();
-    expect(find.text('รายวิชา'), findsWidgets); // จอกว้าง: แท็บในคอลัมน์ + ชื่อหน้า (รอบ 25)
+    expect(find.text('รายวิชา'), findsOneWidget);
     // เมาส์ปุ่ม 5 → ไปข้างหน้ากลับปฏิทินที่เพิ่งย้อนออกมา
     expect(appForward.handle(), isTrue);
     await tester.pumpAndSettle();

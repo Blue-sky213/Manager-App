@@ -48,7 +48,7 @@ const List<AppDestination> appDestinations = [
 ];
 
 /// เมนูหลัก 5 กลุ่ม (รอบ 24 · นัวร์อนุมัติ 30 พ.ย.) · แต่ละกลุ่มมีหน้าย่อย (ชื่อตรงกับ [appDestinations])
-/// แถบซ้าย = 5 ปุ่ม + ชื่อหน้าย่อยใต้ปุ่ม · มือถือ = 5 ปุ่มล่างพอดี (ไม่มี ☰ แล้ว)
+/// แถบซ้าย = 5 ปุ่มชั้นเดียว · หน้าย่อย + แท็บ = คอลัมน์ข้าง (≥ 1440) หรือหัวหน้า (รอบ 25) · มือถือ = 5 ปุ่มล่าง
 class MenuGroup {
   const MenuGroup({required this.label, required this.icon, required this.selectedIcon, required this.sections});
   final String label;

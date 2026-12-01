@@ -105,6 +105,7 @@ class MenuTabs<T> extends StatefulWidget {
   State<MenuTabs<T>> createState() => _MenuTabsState<T>();
 }
 
+// 1 หน้า = MenuTabs 1 ตัว (ทะเบียนใช้ชื่อหน้าเป็นกุญแจ · 2 ตัวในหน้าเดียวจะทับกัน)
 class _MenuTabsState<T> extends State<MenuTabs<T>> {
   String? _section;
 
@@ -140,13 +141,15 @@ class _MenuTabsState<T> extends State<MenuTabs<T>> {
     final c = context.noir;
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
-      child: Wrap(spacing: 18, children: [
+      child: Wrap(spacing: 18, runSpacing: 2, children: [
         for (final (v, label) in widget.items)
           InkWell(
             key: ValueKey('tab-$label'),
             onTap: () => widget.onChanged(v),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
+              constraints: const BoxConstraints(minHeight: 44), // พื้นที่แตะพอสำหรับนิ้ว
+              alignment: Alignment.center,
+              padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: v == widget.value ? c.accent : Colors.transparent, width: 2)),
               ),

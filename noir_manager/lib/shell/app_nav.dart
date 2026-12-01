@@ -125,8 +125,10 @@ class PageTabs extends ChangeNotifier {
   }
 
   void remove(String section, Object owner) {
-    // ไม่แจ้ง: เรียกตอนหน้าถูกทิ้ง (ต้นไม้ล็อกอยู่) · shell ที่ฟังอยู่ก็ถูกทิ้งไปพร้อมกัน
-    if (_m[section]?.owner == owner) _m.remove(section);
+    if (_m[section]?.owner != owner) return;
+    _m.remove(section);
+    // เรียกตอนหน้าถูกทิ้ง (ต้นไม้ล็อกอยู่) → แจ้งหลังเฟรมแทน ไม่ให้คอลัมน์ค้างแท็บของหน้าที่หายไป
+    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
   }
 }
 
