@@ -129,7 +129,7 @@ void main() {
     }
 
     // สถิติ › ภาพรวม → การ์ด → แท็บ
-    await tester.tap(find.text('สถิติ').first);
+    await openMenu(tester, 'สถิติ');
     await tester.pumpAndSettle();
     expect((tester.widget(find.byKey(const ValueKey('stats-value-skill'))) as Text).data, '1.5 ชม.');
     expect((tester.widget(find.byKey(const ValueKey('stats-value-work'))) as Text).data, '1 กำลังทำ');

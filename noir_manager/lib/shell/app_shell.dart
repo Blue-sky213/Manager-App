@@ -35,7 +35,8 @@ class AppShell extends StatefulWidget {
   static const double wideBreakpoint = 720;
 
   /// กว้างตั้งแต่นี้ = แท็บย่อยเป็นคอลัมน์ยาวลงมาข้างแถบซ้าย (รอบ 25)
-  static const double sideTabsBreakpoint = 1100;
+  /// 232 แถบซ้าย + 200 คอลัมน์ + 1000 = หน้าปฏิทิน / วิชายังเป็น 2 ฝั่งได้
+  static const double sideTabsBreakpoint = 1440;
 
   @override
   State<AppShell> createState() => _AppShellState();

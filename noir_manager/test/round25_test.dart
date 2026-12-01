@@ -15,7 +15,7 @@ Future<void> _app(WidgetTester tester, Size size) async {
 
 void main() {
   testWidgets('คอมจอกว้าง: แถบซ้ายชั้นเดียว · คอลัมน์ หัวข้อ → แท็บ · กดแท็บของหน้าพี่น้องได้เลย', (tester) async {
-    await _app(tester, const Size(1400, 900));
+    await _app(tester, const Size(1600, 900));
     // หน้าวันนี้ ไม่มีแท็บ = ไม่มีคอลัมน์
     expect(find.byKey(const Key('tab-column')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('group-เรียนรู้')));

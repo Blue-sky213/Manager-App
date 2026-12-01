@@ -153,11 +153,12 @@ void main() {
     // ตั้งค่า › ปิดเมนู "เงิน" (เปิดอยู่) → หายจากแถบเมนู · กลับหน้าแรก
     hiddenMenus.value = {'เงิน'};
     await tester.pumpAndSettle();
-    expect(find.text('เงิน'), findsNothing);
     expect(currentTab.value, 'วันนี้');
+    await openMenu(tester, 'งาน'); // กลุ่มยังอยู่ (งาน) แต่ไม่มีหน้า "เงิน" ให้สลับ
+    expect(find.byKey(const ValueKey('section-เงิน')), findsNothing);
     hiddenMenus.value = const {};
     await tester.pumpAndSettle();
-    expect(find.text('เงิน'), findsWidgets);
+    expect(find.byKey(const ValueKey('section-เงิน')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
