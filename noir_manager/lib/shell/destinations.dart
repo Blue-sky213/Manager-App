@@ -29,13 +29,13 @@ class AppDestination {
 /// เมนูหลัก (รอบ 9A) · จัดเป็นกลุ่ม · เมนูใน [hiddenMenus] ไม่โชว์
 /// อยากเพิ่ม/ย้ายเมนู แก้ที่นี่ที่เดียว ทั้งแถบซ้ายและแถบล่างเปลี่ยนตาม
 const List<AppDestination> appDestinations = [
-  AppDestination(label: 'วันนี้', group: 'ทุกวัน', icon: Icons.today_outlined, selectedIcon: Icons.today, page: TodayPage()),
+  AppDestination(label: 'วันนี้', group: 'วันนี้', icon: Icons.today_outlined, selectedIcon: Icons.today, page: TodayPage()),
   AppDestination(
-      label: 'ปฏิทิน', group: 'ทุกวัน', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, page: CalendarPage()),
+      label: 'ปฏิทิน', group: 'ปฏิทิน', icon: Icons.calendar_month_outlined, selectedIcon: Icons.calendar_month, page: CalendarPage()),
   AppDestination(
-      label: 'การเรียน', group: 'พัฒนาตัวเอง', icon: Icons.school_outlined, selectedIcon: Icons.school, page: LearnPage()),
+      label: 'การเรียน', group: 'เรียนรู้', icon: Icons.school_outlined, selectedIcon: Icons.school, page: LearnPage()),
   AppDestination(
-      label: 'สกิล', group: 'พัฒนาตัวเอง', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome, page: SkillMenuPage()),
+      label: 'สกิล', group: 'เรียนรู้', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome, page: SkillMenuPage()),
   AppDestination(label: 'งาน', group: 'งาน & เงิน', icon: Icons.work_outline, selectedIcon: Icons.work, page: WorkPage()),
   AppDestination(
       label: 'เงิน',
@@ -48,7 +48,7 @@ const List<AppDestination> appDestinations = [
 ];
 
 /// เมนูหลัก 5 กลุ่ม (รอบ 24 · นัวร์อนุมัติ 30 พ.ย.) · แต่ละกลุ่มมีหน้าย่อย (ชื่อตรงกับ [appDestinations])
-/// แถบซ้าย = 5 ปุ่ม + ชื่อหน้าย่อยใต้ปุ่ม · มือถือ = 5 ปุ่มล่างพอดี (ไม่มี ☰ แล้ว)
+/// แถบซ้าย = 5 ปุ่มชั้นเดียว · หน้าย่อย + แท็บ = คอลัมน์ข้าง (≥ 1440) หรือหัวหน้า (รอบ 25) · มือถือ = 5 ปุ่มล่าง
 class MenuGroup {
   const MenuGroup({required this.label, required this.icon, required this.selectedIcon, required this.sections});
   final String label;

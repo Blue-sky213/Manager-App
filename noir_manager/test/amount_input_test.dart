@@ -9,6 +9,8 @@ import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/widgets/amount_input.dart';
 import 'package:noir_manager/work/money_models.dart' show subBudgetKey;
 
+import 'nav_helper.dart';
+
 TextEditingValue type(String text) =>
     const AmountInputFormatter().formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)));
 
@@ -53,7 +55,7 @@ void main() {
     final cal = MemoryCalendarRepository();
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('เงิน').first);
+    await openMenu(tester, 'เงิน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('money-add')));
     await tester.pumpAndSettle();

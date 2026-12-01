@@ -34,7 +34,7 @@ class _SkillMenuPageState extends State<SkillMenuPage> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MenuHeader(
-          group: 'พัฒนาตัวเอง',
+          group: 'เรียนรู้',
           title: 'สกิล',
           tabs: MenuTabs<SkillTab>(
             key: const Key('skill-tabs'),

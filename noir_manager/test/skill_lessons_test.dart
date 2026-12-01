@@ -18,6 +18,8 @@ import 'package:noir_manager/skills/skill_tree.dart';
 import 'package:noir_manager/skills/sqlite_skill_repository.dart';
 import 'package:noir_manager/utils/open_link.dart';
 
+import 'nav_helper.dart';
+
 final today = DateTime(2026, 11, 17);
 
 /// หัวข้อ: เก็บ / คะแนนเป็นประวัติ / ลิงก์ · ลบบท = ลบหัวข้อ · ลบสกิล = ลบทั้งหมด
@@ -251,7 +253,7 @@ void main() {
     final s = await repo.saveSkill(Skill(name: 'Canva', icon: '🎨', startedAt: today));
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('สกิล').first);
+    await openMenu(tester, 'สกิล');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-รายการ')));
     await tester.pumpAndSettle();

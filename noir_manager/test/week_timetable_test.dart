@@ -8,6 +8,8 @@ import 'package:noir_manager/data/memory_study_repository.dart';
 import 'package:noir_manager/data/study_models.dart';
 import 'package:noir_manager/study/week_timetable.dart';
 
+import 'nav_helper.dart';
+
 /// คาบเรียนประจำ 1 รายการ (ซ้ำทุกสัปดาห์)
 NewActivity classOf(int subjectId,
         {required Set<int> days,
@@ -119,7 +121,7 @@ void main() {
 
     await tester.pumpWidget(NoirManagerApp(studyRepository: study, calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-ตารางเรียน'))); // รอบ 9A: แท็บในหน้าการเรียน
     await tester.pumpAndSettle();

@@ -11,6 +11,8 @@ import 'package:noir_manager/work/project_calc.dart';
 import 'package:noir_manager/work/project_models.dart';
 import 'package:noir_manager/work/work_repository.dart';
 
+import 'nav_helper.dart';
+
 Future<void> repoRules(WorkRepository repo) async {
   final id = await repo.saveProject(Project(
       name: 'ท่อไอน้ำ โรงงาน A', client: 'บริษัท A', type: 'steam', price: 180000, start: DateTime(2026, 11, 3), due: DateTime(2026, 12, 20), travelMinutes: 45));
@@ -86,7 +88,7 @@ void main() {
     final cal = MemoryCalendarRepository();
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('งาน').first);
+    await openMenu(tester, 'งาน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-บอร์ด'))); // รอบ 9C: แท็บแรก = ภาพรวม
     await tester.pumpAndSettle();

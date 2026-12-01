@@ -10,6 +10,8 @@ import 'package:noir_manager/calendar/sqlite_calendar_repository.dart';
 import 'package:noir_manager/data/app_database.dart';
 import 'package:noir_manager/data/memory_study_repository.dart';
 
+import 'nav_helper.dart';
+
 /// โหลดทั้งช่วง = ผลเดียวกับโหลดทีละวัน (ทั้งงานครั้งเดียว · ทุกวัน · รายสัปดาห์ · เลือกวันเอง · ย้ายวัน)
 Future<void> betweenMatchesPerDay(CalendarRepository repo) async {
   final cat = (await repo.categories()).first.id;
@@ -98,7 +100,7 @@ void main() {
     }
     expect(cal.yearLoads, first);
 
-    await tester.tap(find.text('สถิติ').first);
+    await openMenu(tester, 'สถิติ');
     await tester.pumpAndSettle();
     expect(cal.yearLoads, first + 1); // ค้างไว้ → โหลดครั้งเดียวตอนเปิด
     cal.refresh();

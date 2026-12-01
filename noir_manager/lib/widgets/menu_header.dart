@@ -1,11 +1,11 @@
 /// หัวหน้าแบบเดียวกันทุกเมนู (รอบ 9A): กลุ่ม (เล็ก) → ชื่อหน้า (ใหญ่) → แท็บย่อย · ปุ่มหลักมุมขวา
+/// รอบ 25 (นัวร์อนุมัติ v3 · มือถือ M2): จอคอมกว้าง แท็บอยู่คอลัมน์ข้างแถบซ้าย → หัวหน้า = "กลุ่ม › หน้า" + ชื่อแท็บที่เปิด
+/// จอแคบ = ชื่อหน้าพี่น้องแตะสลับ + แท็บตัวหนังสือขีดเส้นใต้ ขึ้นบรรทัดใหม่เอง (ไม่มีเลื่อนข้าง)
 library;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
-import '../shell/app_nav.dart' show SectionScope;
+import '../shell/app_nav.dart' show PageTabsEntry, SectionScope, pageTabs;
 import '../theme/noir_colors.dart';
 
 class MenuHeader extends StatelessWidget {
@@ -23,47 +23,78 @@ class MenuHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.noir;
+    final scope = SectionScope.maybeOf(context);
+    if (scope != null && scope.sideTabs) return _side(c, scope);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(group, style: TextStyle(fontSize: 12, color: c.muted)),
+              // จอเตี้ย: แถบล่างบอกกลุ่มอยู่แล้ว → ตัดบรรทัดชื่อกลุ่มให้เนื้อหาได้ที่
+              if (MediaQuery.sizeOf(context).height >= 500) Text(scope?.groupLabel ?? group, style: TextStyle(fontSize: 12, color: c.muted)),
               _titles(context, c),
             ]),
           ),
           ?action,
         ]),
-        if (tabs != null) ...[const SizedBox(height: 10), tabs!],
+        if (tabs != null) ...[const SizedBox(height: 8), tabs!],
       ]),
     );
   }
 
-  /// ชื่อหน้า + หน้าพี่น้องในกลุ่มเดียวกัน (กดสลับได้ · รอบ 24)
+  /// จอคอมกว้าง: แท็บอยู่คอลัมน์ข้าง ๆ แล้ว → หัวหน้าบอกแค่ว่าอยู่ตรงไหน
+  Widget _side(NoirColors c, SectionScope scope) {
+    final g = scope.groupLabel ?? group;
+    final crumb = scope.sections.length > 1 ? '$g › $title' : (g == title ? '' : g);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (crumb.isNotEmpty) Text(crumb, style: TextStyle(fontSize: 12, color: c.muted)),
+              ListenableBuilder(
+                listenable: pageTabs,
+                builder: (context, _) {
+                  final e = pageTabs[scope.current];
+                  final t = e == null || e.index < 0 || e.index >= e.labels.length ? title : e.labels[e.index];
+                  return Text(t, key: const Key('page-title'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: c.text));
+                },
+              ),
+            ]),
+          ),
+          ?action,
+        ]),
+        ?tabs, // ยังต้องอยู่ในต้นไม้เพื่อแจ้งแท็บให้คอลัมน์ (ตัวมันเองไม่วาดอะไร)
+      ]),
+    );
+  }
+
+  /// ชื่อหน้า + หน้าพี่น้องในกลุ่มเดียวกัน (กดสลับได้ · รอบ 24) · ไม่ตัดบรรทัดกลางชื่อ (M2)
   Widget _titles(BuildContext context, NoirColors c) {
-    final big = TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: c.text);
+    final big = TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: c.text);
     final scope = SectionScope.maybeOf(context);
     if (scope == null || scope.sections.length < 2) return Text(title, style: big);
     return Wrap(spacing: 18, crossAxisAlignment: WrapCrossAlignment.end, children: [
       for (final s in scope.sections)
         s == scope.current
-            ? Text(title, style: big)
+            ? Text(title, style: big, softWrap: false)
             : InkWell(
                 key: ValueKey('section-$s'),
                 borderRadius: BorderRadius.circular(6),
                 onTap: () => scope.onSelect(s),
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 2),
-                  child: Text(s, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: c.muted)),
+                  child: Text(s, softWrap: false, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: c.muted)),
                 ),
               ),
     ]);
   }
 }
 
-/// แท็บย่อยแบบเม็ด (เลื่อนแนวนอนได้บนจอแคบ)
-/// รอบ 23 (นัวร์ขอ): กดแท็บ = เลื่อนแท็บนั้นมาไว้กลาง (จนสุดขอบ) · หมุนลูกกลิ้ง / ลากเมาส์ / ลากนิ้ว = เลื่อนได้
+/// แท็บย่อย · รอบ 25: ตัวหนังสือขีดเส้นใต้ ยาวแล้วขึ้นบรรทัดใหม่ (มือถือเลื่อนแนวตั้งอย่างเดียว)
+/// จอคอมกว้าง = ไม่วาดเอง · แจ้งแท็บไปที่ [pageTabs] ให้คอลัมน์ข้างแถบซ้ายโชว์แทน
 class MenuTabs<T> extends StatefulWidget {
   const MenuTabs({super.key, required this.value, required this.items, required this.onChanged});
 
@@ -75,97 +106,85 @@ class MenuTabs<T> extends StatefulWidget {
   State<MenuTabs<T>> createState() => _MenuTabsState<T>();
 }
 
+// 1 หน้า = MenuTabs 1 ตัว (ทะเบียนใช้ชื่อหน้าเป็นกุญแจ · 2 ตัวในหน้าเดียวจะทับกัน)
 class _MenuTabsState<T> extends State<MenuTabs<T>> {
-  final _scroll = ScrollController();
-  final _keys = <Object?, GlobalKey>{};
+  String? _section;
 
-  GlobalKey _keyOf(T v) => _keys.putIfAbsent(v, GlobalKey.new);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _center(widget.value, animate: false));
-  }
-
-  @override
-  void didUpdateWidget(MenuTabs<T> old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) WidgetsBinding.instance.addPostFrameCallback((_) => _center(widget.value));
+  void _publish(String section) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      pageTabs.put(
+        section,
+        PageTabsEntry(
+          owner: this,
+          labels: [for (final (_, l) in widget.items) l],
+          index: widget.items.indexWhere((e) => e.$1 == widget.value),
+          select: (i) => widget.onChanged(widget.items[i].$1),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
-    _scroll.dispose();
+    if (_section case final s?) pageTabs.remove(s, this);
     super.dispose();
-  }
-
-  void _center(T v, {bool animate = true}) {
-    final ctx = _keys[v]?.currentContext;
-    if (!mounted || ctx == null || !_scroll.hasClients || _scroll.position.maxScrollExtent <= 0) return;
-    // คิดเฉพาะแถบแท็บนี้ (ไม่ใช้ ensureVisible เพราะจะลากหน้าที่อยู่รอบนอกเลื่อนตามด้วย)
-    final box = ctx.findRenderObject();
-    if (box == null) return;
-    final p = _scroll.position;
-    final to = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0.5).offset.clamp(0.0, p.maxScrollExtent);
-    if (animate) {
-      _scroll.animateTo(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
-    } else {
-      _scroll.jumpTo(to);
-    }
-  }
-
-  void _wheel(PointerSignalEvent e) {
-    if (e is! PointerScrollEvent || !_scroll.hasClients) return;
-    final p = _scroll.position;
-    final d = e.scrollDelta.dx != 0 ? e.scrollDelta.dx : e.scrollDelta.dy;
-    if (p.maxScrollExtent <= 0 || d == 0) return;
-    GestureBinding.instance.pointerSignalResolver.register(e, (_) => _scroll.jumpTo((p.pixels + d).clamp(0.0, p.maxScrollExtent)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final scope = SectionScope.maybeOf(context);
+    if (scope != null) {
+      _section = scope.current;
+      _publish(scope.current);
+      if (scope.sideTabs) return const SizedBox.shrink();
+    }
     final c = context.noir;
-    return Listener(
-      onPointerSignal: _wheel,
-      child: ScrollConfiguration(
-        // ลากด้วยเมาส์ได้ด้วย (ค่าตั้งต้นของคอมลากได้แค่นิ้ว)
-        behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet(), scrollbars: false),
-        child: SingleChildScrollView(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          child: Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
+    // จอเตี้ย (มือถือแนวนอน) = แท็บเตี้ยลง ไม่ให้หัวหน้ากินที่เนื้อหาจนล้น
+    final short = MediaQuery.sizeOf(context).height < 500;
+    // เตี้ยมาก + แท็บเยอะ (มือถือแนวนอน) → ปุ่มเดียว "แท็บที่เปิด ▾" ไม่ให้แท็บหลายบรรทัดดันเนื้อหาจนล้น
+    if (short && widget.items.length > 4) {
+      final cur = widget.items.firstWhere((e) => e.$1 == widget.value, orElse: () => widget.items.first).$2;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<T>(
+          key: const Key('tabs-menu'),
+          tooltip: 'เลือกแท็บ',
+          onSelected: widget.onChanged,
+          itemBuilder: (_) => [for (final (v, label) in widget.items) PopupMenuItem(value: v, child: Text(label))],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (v, label) in widget.items)
-                Padding(
-                  key: _keyOf(v),
-                  padding: const EdgeInsets.symmetric(horizontal: 1),
-                  child: Material(
-                    color: v == widget.value ? c.surface2 : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                    child: InkWell(
-                      key: ValueKey('tab-$label'),
-                      borderRadius: BorderRadius.circular(9),
-                      onTap: () {
-                        widget.onChanged(v);
-                        _center(v);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                        child: Text(label,
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: v == widget.value ? c.text : c.muted,
-                                fontWeight: v == widget.value ? FontWeight.w600 : FontWeight.w400)),
-                      ),
-                    ),
-                  ),
-                ),
+              Text(cur, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
+              Icon(Icons.expand_more, size: 18, color: c.muted),
             ]),
           ),
         ),
-      ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+      child: Wrap(spacing: 18, runSpacing: 2, children: [
+        for (final (v, label) in widget.items)
+          InkWell(
+            key: ValueKey('tab-$label'),
+            onTap: () => widget.onChanged(v),
+            child: Container(
+              constraints: BoxConstraints(minHeight: short ? 0 : 44), // พื้นที่แตะพอสำหรับนิ้ว
+              alignment: Alignment.center,
+              padding: EdgeInsets.symmetric(vertical: short ? 6 : 10),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: v == widget.value ? c.accent : Colors.transparent, width: 2)),
+              ),
+              child: Text(label,
+                  softWrap: false,
+                  style: TextStyle(
+                      fontSize: 14,
+                      color: v == widget.value ? c.text : c.muted,
+                      fontWeight: v == widget.value ? FontWeight.w600 : FontWeight.w400)),
+            ),
+          ),
+      ]),
     );
   }
 }

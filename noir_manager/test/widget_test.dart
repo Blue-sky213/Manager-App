@@ -34,7 +34,7 @@ void main() {
     expect(find.text('Noir Manager'), findsOneWidget);
     expect(find.text('โหมดสว่าง'), findsOneWidget);
 
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     expect(find.text('แผน 4 ปี'), findsWidgets);
 
@@ -57,7 +57,7 @@ void main() {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.text('รายวิชา')); // หน้าวิชาเปิดที่แผนผังก่อน → สลับไปรายละเอียด
     await tester.pumpAndSettle();
@@ -102,7 +102,7 @@ void main() {
     setScreen(tester, const Size(1280, 2600)); // หน้าวิชายาวขึ้น (การ์ดตารางเรียน + รอบติว)
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.text('รายวิชา')); // หน้าวิชาเปิดที่แผนผังก่อน → สลับไปรายละเอียด
     await tester.pumpAndSettle();
@@ -310,7 +310,7 @@ void main() {
     setScreen(tester, const Size(1280, 2400));
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-แผน 4 ปี')));
     await tester.pumpAndSettle();
@@ -374,7 +374,7 @@ void main() {
     setScreen(tester, const Size(1280, 2400));
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-แผน 4 ปี'))); // รอบ 9A: เปิดมาที่ภาพรวม
     await tester.pumpAndSettle();
@@ -459,7 +459,7 @@ void main() {
     ));
     await tester.pumpWidget(buildApp(calendar: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.text('รายวิชา'));
     await tester.pumpAndSettle();
@@ -525,7 +525,7 @@ void main() {
     setScreen(tester, const Size(1280, 2400));
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-แผน 4 ปี'))); // รอบ 9A: เปิดมาที่ภาพรวม
     await tester.pumpAndSettle();
@@ -609,7 +609,7 @@ void main() {
     setScreen(tester, const Size(1400, 2000));
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-แผน 4 ปี'))); // รอบ 9A: เปิดมาที่ภาพรวม
     await tester.pumpAndSettle();
@@ -662,7 +662,7 @@ void main() {
     await study.updateGradeItem(examItem.id, got: 60);
     await tester.pumpWidget(NoirManagerApp(studyRepository: study, calendarRepository: MemoryCalendarRepository()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.text('รายวิชา'));
     await tester.pumpAndSettle();

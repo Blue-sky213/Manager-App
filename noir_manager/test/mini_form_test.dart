@@ -9,6 +9,8 @@ import 'package:noir_manager/theme/app_theme.dart';
 import 'package:noir_manager/theme/noir_colors.dart';
 import 'package:noir_manager/widgets/dialogs.dart';
 
+import 'nav_helper.dart';
+
 /// เปิดหน้าเปล่าที่มีปุ่มเดียว · กดแล้วเรียก [open]
 Future<void> pumpHost(WidgetTester tester, Size size, Future<void> Function(BuildContext) open) async {
   tester.view.physicalSize = size;
@@ -77,7 +79,7 @@ void main() {
     await tester.pumpWidget(NoirManagerApp(studyRepository: study, calendarRepository: MemoryCalendarRepository()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('การเรียน').first);
+    await openMenu(tester, 'การเรียน');
     await tester.pumpAndSettle();
     await tester.tap(find.text('รายวิชา'));
     await tester.pumpAndSettle();

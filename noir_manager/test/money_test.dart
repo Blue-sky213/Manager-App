@@ -11,6 +11,8 @@ import 'package:noir_manager/work/money_calc.dart';
 import 'package:noir_manager/work/money_models.dart';
 import 'package:noir_manager/work/work_repository.dart';
 
+import 'nav_helper.dart';
+
 MoneyEntry e(DateTime d, MoneyKind k, double a, {String cat = 'อื่น ๆ', int? inv, int? sub}) =>
     MoneyEntry(day: d, kind: k, amount: a, category: cat, investmentId: inv, subscriptionId: sub);
 
@@ -115,7 +117,7 @@ void main() {
     final cal = MemoryCalendarRepository();
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('เงิน').first); // รอบ 9A: เมนูของตัวเอง
+    await openMenu(tester, 'เงิน'); // รอบ 9A: เมนูของตัวเอง
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('money-add')), findsOneWidget);
 
@@ -151,11 +153,12 @@ void main() {
     // ตั้งค่า › ปิดเมนู "เงิน" (เปิดอยู่) → หายจากแถบเมนู · กลับหน้าแรก
     hiddenMenus.value = {'เงิน'};
     await tester.pumpAndSettle();
-    expect(find.text('เงิน'), findsNothing);
     expect(currentTab.value, 'วันนี้');
+    await openMenu(tester, 'งาน'); // กลุ่มยังอยู่ (งาน) แต่ไม่มีหน้า "เงิน" ให้สลับ
+    expect(find.byKey(const ValueKey('section-เงิน')), findsNothing);
     hiddenMenus.value = const {};
     await tester.pumpAndSettle();
-    expect(find.text('เงิน'), findsWidgets);
+    expect(find.byKey(const ValueKey('section-เงิน')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

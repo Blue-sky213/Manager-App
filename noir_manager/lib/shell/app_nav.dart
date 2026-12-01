@@ -77,15 +77,59 @@ const hiddenMenusKey = 'hidden_menus';
 const hideableMenus = {'งาน', 'เงิน'};
 
 /// หน้าย่อยในกลุ่มเดียวกัน (รอบ 24): หัวหน้า ([MenuHeader]) โชว์ชื่อหน้าพี่น้องให้กดสลับได้
+/// รอบ 25: [sideTabs] = จอคอมกว้าง → แท็บย้ายไปคอลัมน์ที่ 2 ข้างแถบซ้าย (หัวหน้าไม่โชว์แท็บซ้ำ)
 class SectionScope extends InheritedWidget {
-  const SectionScope({super.key, required this.sections, required this.current, required this.onSelect, required super.child});
+  const SectionScope({
+    super.key,
+    required this.sections,
+    required this.current,
+    required this.onSelect,
+    this.groupLabel,
+    this.sideTabs = false,
+    required super.child,
+  });
 
   final List<String> sections;
   final String current;
   final ValueChanged<String> onSelect;
+  final String? groupLabel;
+  final bool sideTabs;
 
   static SectionScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SectionScope>();
 
   @override
-  bool updateShouldNotify(SectionScope old) => old.current != current || old.sections.join() != sections.join();
+  bool updateShouldNotify(SectionScope old) =>
+      old.current != current || old.sections.join() != sections.join() || old.sideTabs != sideTabs || old.groupLabel != groupLabel;
 }
+
+/// แท็บของหน้าหนึ่ง (รอบ 25) · หน้าแจ้งเอง ([MenuTabs]) → คอลัมน์แท็บของ shell อ่านไปโชว์
+class PageTabsEntry {
+  const PageTabsEntry({required this.owner, required this.labels, required this.index, required this.select});
+  final Object owner;
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> select;
+}
+
+/// ทะเบียนแท็บของทุกหน้า (ชื่อหน้า → แท็บ) · ตัวเดียวทั้งแอปเหมือน [currentTab]
+class PageTabs extends ChangeNotifier {
+  final _m = <String, PageTabsEntry>{};
+
+  PageTabsEntry? operator [](String section) => _m[section];
+
+  void put(String section, PageTabsEntry e) {
+    final old = _m[section];
+    _m[section] = e;
+    // แจ้งเฉพาะตอนที่เห็นต่างจริง (กัน rebuild วน)
+    if (old == null || old.index != e.index || old.labels.join('|') != e.labels.join('|')) notifyListeners();
+  }
+
+  void remove(String section, Object owner) {
+    if (_m[section]?.owner != owner) return;
+    _m.remove(section);
+    // เรียกตอนหน้าถูกทิ้ง (ต้นไม้ล็อกอยู่) → แจ้งหลังเฟรมแทน ไม่ให้คอลัมน์ค้างแท็บของหน้าที่หายไป
+    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  }
+}
+
+final pageTabs = PageTabs();

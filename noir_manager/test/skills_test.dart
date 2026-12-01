@@ -11,6 +11,8 @@ import 'package:noir_manager/skills/skill_progress.dart';
 import 'package:noir_manager/skills/skill_repository.dart';
 import 'package:noir_manager/skills/sqlite_skill_repository.dart';
 
+import 'nav_helper.dart';
+
 final today = DateTime(2026, 11, 14); // เสาร์
 
 SkillLog log(int id, DateTime day, {int? goal, double? value, int? minutes, int? occ, bool skipped = false}) =>
@@ -130,7 +132,7 @@ void main() {
     final cal = MemoryCalendarRepository();
     await tester.pumpWidget(NoirManagerApp(studyRepository: MemoryStudyRepository.seeded(), calendarRepository: cal));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('สกิล').first); // รอบ 9A: เมนูของตัวเอง
+    await openMenu(tester, 'สกิล'); // รอบ 9A: เมนูของตัวเอง
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-รายการ'))); // รอบ 9B: แท็บแรก = แผนผัง
     await tester.pumpAndSettle();

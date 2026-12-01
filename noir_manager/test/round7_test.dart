@@ -119,6 +119,11 @@ void main() {
     final cell = find.byKey(ValueKey('nb-${now.month}-${now.day}'));
     await tester.tap(cell);
     await tester.pumpAndSettle();
+    // แตะ W เลือกวันจันทร์ไว้ → วันนี้ (ถ้าไม่ใช่วันจันทร์) แตะแรก = เลือก · แตะอีกครั้ง = เปิด (เทสเดิมผ่านเฉพาะวันจันทร์)
+    if (cell.evaluate().isNotEmpty) {
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+    }
     expect(find.text('วัน'), findsWidgets);
     expect(find.byKey(ValueKey('nb-${now.month}-${now.day}')), findsNothing);
     expect(tester.takeException(), isNull);

@@ -42,7 +42,7 @@ void main() {
     await db.close();
   });
 
-  testWidgets('แท็บย่อยล้นจอ: กดแท็บท้าย → เลื่อนมาให้เห็น · กดแท็บแรก → เลื่อนกลับ', (tester) async {
+  testWidgets('แท็บย่อยเยอะบนจอ 360: ขึ้นบรรทัดใหม่เอง ไม่มีเลื่อนข้าง · กดแท็บท้ายได้ (รอบ 25 แทนแบบเลื่อน)', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -61,26 +61,15 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    ScrollPosition pos() => tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    expect(pos().pixels, 0);
-    // แท็บที่อยู่ชิดขอบขวา (เห็นแค่บางส่วน) → กดส่วนที่เห็น แล้วเลื่อนมากลาง
-    final edge = [for (final (i, l) in labels.indexed) (i, l, tester.getRect(find.byKey(ValueKey('tab-$l'))))]
-        .firstWhere((e) => e.$3.left < 350 && e.$3.right > 360);
-    await tester.tapAt(Offset((edge.$3.left + 355) / 2, edge.$3.center.dy));
+    expect(find.byType(Scrollable), findsNothing);
+    for (final l in labels) {
+      final r = tester.getRect(find.byKey(ValueKey('tab-$l')));
+      expect(r.left, greaterThanOrEqualTo(0), reason: l);
+      expect(r.right, lessThanOrEqualTo(360), reason: l);
+    }
+    await tester.tap(find.byKey(const ValueKey('tab-คะแนน')));
     await tester.pumpAndSettle();
-    expect(value, edge.$1);
-    expect(pos().pixels, greaterThan(0));
-    final r = tester.getRect(find.byKey(ValueKey('tab-${edge.$2}')));
-    final maxed = pos().pixels >= pos().maxScrollExtent - 0.5;
-    if (!maxed) expect((r.center.dx - 180).abs(), lessThan(40)); // อยู่กลางจอ (ถ้ายังเลื่อนต่อได้)
-    expect(r.left, greaterThanOrEqualTo(0));
-    expect(r.right, lessThanOrEqualTo(360));
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(800, 0));
-    await tester.pumpAndSettle();
-    expect(pos().pixels, 0); // สุดขอบซ้าย เลื่อนต่อไม่ได้แล้ว
-    await tester.tap(find.byKey(const ValueKey('tab-ภาพรวม')));
-    await tester.pumpAndSettle();
-    expect(value, 0);
-    expect(pos().pixels, 0);
+    expect(value, labels.length - 1);
+    expect(tester.takeException(), isNull);
   });
 }
