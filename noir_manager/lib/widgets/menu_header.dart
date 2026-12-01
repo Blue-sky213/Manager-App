@@ -31,7 +31,8 @@ class MenuHeader extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(scope?.groupLabel ?? group, style: TextStyle(fontSize: 12, color: c.muted)),
+              // จอเตี้ย: แถบล่างบอกกลุ่มอยู่แล้ว → ตัดบรรทัดชื่อกลุ่มให้เนื้อหาได้ที่
+              if (MediaQuery.sizeOf(context).height >= 500) Text(scope?.groupLabel ?? group, style: TextStyle(fontSize: 12, color: c.muted)),
               _titles(context, c),
             ]),
           ),
