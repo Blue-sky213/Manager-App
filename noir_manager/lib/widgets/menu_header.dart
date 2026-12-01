@@ -142,6 +142,26 @@ class _MenuTabsState<T> extends State<MenuTabs<T>> {
     final c = context.noir;
     // จอเตี้ย (มือถือแนวนอน) = แท็บเตี้ยลง ไม่ให้หัวหน้ากินที่เนื้อหาจนล้น
     final short = MediaQuery.sizeOf(context).height < 500;
+    // เตี้ยมาก + แท็บเยอะ (มือถือแนวนอน) → ปุ่มเดียว "แท็บที่เปิด ▾" ไม่ให้แท็บหลายบรรทัดดันเนื้อหาจนล้น
+    if (short && widget.items.length > 4) {
+      final cur = widget.items.firstWhere((e) => e.$1 == widget.value, orElse: () => widget.items.first).$2;
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: PopupMenuButton<T>(
+          key: const Key('tabs-menu'),
+          tooltip: 'เลือกแท็บ',
+          onSelected: widget.onChanged,
+          itemBuilder: (_) => [for (final (v, label) in widget.items) PopupMenuItem(value: v, child: Text(label))],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(cur, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.text)),
+              Icon(Icons.expand_more, size: 18, color: c.muted),
+            ]),
+          ),
+        ),
+      );
+    }
     return Container(
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
       child: Wrap(spacing: 18, runSpacing: 2, children: [
