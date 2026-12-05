@@ -48,6 +48,11 @@ class Dev {
     await mirror.save();
   }
 
+  /// ปิดแอปแล้วเปิดใหม่ (เช่น หลังอัปเดต) · ไฟล์เดิม ระบบซิงก์โหลดใหม่จากไฟล์
+  Dev reopen() => Dev._(db)
+    ..lastRev = lastRev
+    ..lastSync = lastSync;
+
   Future<Map<String, Object?>> activity(String name) async =>
       (await db.query('activity', where: 'name = ?', whereArgs: [name])).single;
 }
@@ -228,5 +233,31 @@ void main() {
     expect(found.single.removeIds, [dup]);
     await d.cal.deleteActivity(dup);
     expect(await findDuplicateActivities(d.db), isEmpty);
+  });
+
+  test('บั๊ก 6 ธ.ค.: เครื่องแอปเก่า (ยังไม่มีตารางเข้างาน) ซิงก์ → อัปเดตแอป → ต้องได้เข้างานครบ ห้ามส่งคำสั่งลบขึ้นบัญชี', () async {
+    final a = await Dev.open(), remote = MemorySyncRemote();
+    await a.db.insert('work_session', {'day': '2026-11-24', 'start_min': 540, 'end_min': 1155});
+    await a.db.insert('work_absence', {'day': '2026-11-26', 'kind': 'absent'});
+    await a.sync(remote, 1000);
+
+    // เครื่องใหม่ติดตั้งแอปเก่า: ยังไม่มีตาราง v25
+    final old = await Dev.open();
+    await old.db.execute('DROP TABLE work_session');
+    await old.db.execute('DROP TABLE work_absence');
+    await old.sync(remote, 2000);
+
+    // ลงแอปใหม่ → มีตาราง (ว่าง) → เปิดแอปใหม่แล้วซิงก์
+    await createCheckinV25(old.db);
+    final upd = old.reopen();
+    await upd.sync(remote, 3000);
+    await upd.sync(remote, 4000);
+    expect((await upd.db.query('work_session')).single['start_min'], 540);
+    expect((await upd.db.query('work_absence')).single['kind'], 'absent');
+
+    // เครื่องเดิมยังมีครบ (ไม่โดนคำสั่งลบจากเครื่องใหม่)
+    await a.sync(remote, 5000);
+    expect(await a.db.query('work_session'), hasLength(1));
+    expect(await a.db.query('work_absence'), hasLength(1));
   });
 }
