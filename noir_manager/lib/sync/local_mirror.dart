@@ -218,9 +218,13 @@ class LocalMirror {
       if (r['pending'] == 1) _pending.add('$t\t$s');
     }
     final known = await db.query('setting', where: 'key = ?', whereArgs: [knownTablesKey]);
-    _freshTables = known.isEmpty
-        ? null
-        : {for (final t in specs) t.name}.difference({...(jsonDecode('${known.first['value']}') as List).cast<String>()});
+    try {
+      _freshTables = known.isEmpty
+          ? null
+          : {for (final t in specs) t.name}.difference({...(jsonDecode('${known.first['value']}') as List).cast<String>()});
+    } catch (_) {
+      _freshTables = null; // อ่านไม่ได้ = ถือว่าทุกตารางเพิ่งมี (ทางที่ไม่ทำข้อมูลหาย)
+    }
     _loaded = true;
   }
 
