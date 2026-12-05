@@ -456,8 +456,10 @@ class LocalMirror {
   Future<void> save() async {
     await db.transaction((txn) async {
       // จำตารางที่มีตอนนี้ → รอบหน้าตารางที่เพิ่มมาจากการอัปเดตแอปจะรู้ว่า "เพิ่งมี"
-      if (_loaded) await txn.insert('setting', {'key': knownTablesKey, 'value': jsonEncode([for (final t in specs) t.name])},
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      if (_loaded) {
+        await txn.insert('setting', {'key': knownTablesKey, 'value': jsonEncode([for (final t in specs) t.name])},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
       for (final (t, l, s) in _newMaps) {
         await txn.delete('sync_map', where: 'tbl = ? AND sid = ?', whereArgs: [t, s]);
         await txn.insert('sync_map', {'tbl': t, 'local_id': l, 'sid': s}, conflictAlgorithm: ConflictAlgorithm.replace);
