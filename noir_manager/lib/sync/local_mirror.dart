@@ -41,6 +41,9 @@ const _deviceOnlySettings = {
   'clash_ignored',
 };
 
+/// ตารางที่เครื่องนี้มีตอนซิงก์ครั้งก่อน (ของเครื่องนี้ · ขึ้นต้น cloud_ = ไม่ซิงก์) · บั๊ก 6 ธ.ค.
+const knownTablesKey = 'cloud_known_tables';
+
 bool deviceOnlySetting(String key) =>
     key.startsWith('cloud_') || key.startsWith('phone_sync') || _deviceOnlySettings.contains(key);
 
@@ -182,6 +185,10 @@ class LocalMirror {
 
   bool _loaded = false;
 
+  /// ตารางที่ "เพิ่งมี" ในเครื่องนี้ (อัปเดตแอป) · null = ยังไม่รู้ (เปิดแอปเวอร์ชันนี้ครั้งแรก = ถือว่าทุกตารางเพิ่งมี)
+  /// แถวในบัญชีของตารางพวกนี้ที่ไม่มีในเครื่อง = ยังไม่เคยเขียนลง ไม่ใช่ถูกลบ → ค้างไว้แล้วเขียนลงเอง
+  Set<String>? _freshTables;
+
   Future<void> load() async {
     specs = await readSpecs(db);
     _byName
@@ -210,8 +217,18 @@ class LocalMirror {
       if (r['dirty'] == 1) _dirty.add('$t\t$s');
       if (r['pending'] == 1) _pending.add('$t\t$s');
     }
+    final known = await db.query('setting', where: 'key = ?', whereArgs: [knownTablesKey]);
+    try {
+      _freshTables = known.isEmpty
+          ? null
+          : {for (final t in specs) t.name}.difference({...(jsonDecode('${known.first['value']}') as List).cast<String>()});
+    } catch (_) {
+      _freshTables = null; // อ่านไม่ได้ = ถือว่าทุกตารางเพิ่งมี (ทางที่ไม่ทำข้อมูลหาย)
+    }
     _loaded = true;
   }
+
+  bool _isFresh(String table) => _freshTables == null || _freshTables!.contains(table);
 
   int get dirtyCount => _dirty.length;
 
@@ -318,17 +335,28 @@ class LocalMirror {
       }
       for (final e in sh.entries.toList()) {
         if (seen.contains(e.key) || e.value.deleted || _pending.contains('${t.name}\t${e.key}')) continue;
+        if (_isFresh(t.name)) {
+          // แอปเก่าอาจจำว่าเขียนลงแล้วทั้งที่ยังไม่มีตาราง (บั๊ก 6 ธ.ค.) → ค้างไว้ให้เขียนลง ไม่ส่งคำสั่งลบ
+          _pending.add('${t.name}\t${e.key}');
+          _touched.add('${t.name}\t${e.key}');
+          continue;
+        }
         sh[e.key] = e.value.copyWith(deletedAt: now);
         _dirty.add('${t.name}\t${e.key}');
         _touched.add('${t.name}\t${e.key}');
       }
     }
+    // ตรวจตารางที่เพิ่งมีแล้วครั้งเดียวพอ · หลังจากนี้แถวที่หาย = นัวร์ลบเองจริง
+    _freshTables = const {};
   }
 
   /// เขียนแถวกลางลง SQLite ในเครื่อง · false = ยังเขียนไม่ได้ (แม่ยังไม่มา) → ลองใหม่รอบหน้า
   Future<bool> _apply(SyncRow r) async {
     final t = _byName[r.table];
-    if (t == null) return true; // ตารางที่เครื่องนี้ยังไม่มี (แอปเวอร์ชันเก่า) → ข้าม
+    // ตารางที่เครื่องนี้ยังไม่มี (แอปเวอร์ชันเก่า) → ค้างไว้ ไม่ใช่ "เขียนแล้ว" (บั๊ก 6 ธ.ค.)
+    // ถ้าถือว่าเขียนแล้ว: พออัปเดตแอป ตารางว่าง → สแกนเห็นว่าแถวหาย → ส่งคำสั่งลบขึ้นบัญชี (ข้อมูลเข้างานหายทุกเครื่อง)
+    // ค้างไว้ = สแกนไม่ลบ (แถวค้างข้าม) + รอบหน้าที่มีตารางแล้วจะเขียนลงเอง
+    if (t == null) return false;
     if (t.name == 'setting' && deviceOnlySetting('${r.values['key'] ?? r.id}')) return true;
     // แปลงกลับเป็นค่าในเครื่อง
     final local = <String, Object?>{};
@@ -431,6 +459,11 @@ class LocalMirror {
   /// บันทึกคู่รหัส + ค่าล่าสุดลงเครื่อง
   Future<void> save() async {
     await db.transaction((txn) async {
+      // จำตารางที่มีตอนนี้ → รอบหน้าตารางที่เพิ่มมาจากการอัปเดตแอปจะรู้ว่า "เพิ่งมี"
+      if (_loaded) {
+        await txn.insert('setting', {'key': knownTablesKey, 'value': jsonEncode([for (final t in specs) t.name])},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
       for (final (t, l, s) in _newMaps) {
         await txn.delete('sync_map', where: 'tbl = ? AND sid = ?', whereArgs: [t, s]);
         await txn.insert('sync_map', {'tbl': t, 'local_id': l, 'sid': s}, conflictAlgorithm: ConflictAlgorithm.replace);
