@@ -22,6 +22,7 @@ import '../utils/thai_date.dart';
 import '../widgets/mini_dropdown.dart';
 import '../widgets/mini_segments.dart';
 import '../widgets/toast.dart';
+import '../work/goal_plan.dart';
 import '../work/pay_calc.dart';
 import '../work/work_repository.dart';
 import '../work/work_schedule.dart';
@@ -71,6 +72,9 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
   PayConfig _pay = const PayConfig();
   List<WorkSession> _work = const [];
   Map<DateTime, WorkMark> _workMarks = const {};
+
+  /// แผนเป้ารายได้เดือนนี้ (OT / วันหยุดที่ต้องทำเพิ่ม · แสดงในแถวงานของวัน)
+  GoalPlan? _goalPlan;
   WorkRepository? _workRepo;
 
   DateTime get _monday => _selected.subtract(Duration(days: _selected.weekday - 1));
@@ -119,6 +123,19 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
     if (mounted) reload();
   }
 
+  /// แผนเป้ารายได้ของเดือนนี้ (คิดจากเข้างานจริง · ไม่ได้ตั้งเป้า = null)
+  Future<GoalPlan?> _loadGoalPlan(WorkRepository r, PayConfig pay) async {
+    final goal = IncomeGoal.decode(await r.workSetting(incomeGoalKey));
+    if (!goal.on || !pay.timed) return null;
+    final now = DateTime.now();
+    final today = dateOf(now);
+    final from = DateTime(today.year, today.month, 1), to = DateTime(today.year, today.month + 1, 0);
+    final ss = await r.workSessions(from, to);
+    final ab = await r.absences(from, to);
+    final m = calcMonth(pay, today.year, today.month, ss, ab, today: today, nowMin: now.hour * 60 + now.minute);
+    return planIncome(pay, m, goal, today: today, todaySessions: [for (final s in ss) if (isSameDate(s.day, today)) s], absences: ab);
+  }
+
   @override
   Future<void> reload() async {
     final repo = calendar!;
@@ -140,10 +157,12 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
     final pay = await repo.workRepo.payConfig();
     final work = await repo.workRepo.workSessions(wFrom.subtract(const Duration(days: 3)), wTo);
     final abs = await repo.workRepo.absences(wFrom, wTo);
+    final goalPlan = await _loadGoalPlan(repo.workRepo, pay);
     if (!mounted || day != _selected || view != _view) return; // ผู้ใช้กดเปลี่ยนระหว่างโหลด
     setState(() {
       _trayTab = monthTab == 'tray';
       _pay = pay;
+      _goalPlan = goalPlan;
       _work = work;
       _workMarks = workMarks(pay, work, abs, days.isEmpty ? [day] : days, DateTime.now());
       _items = items;
@@ -472,7 +491,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
           categories: _categories,
           lifeBase: _lifeBase[_selected.weekday - 1],
           onTap: (o) => openOccurrence(context, repo, o),
-          extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected])],
+          extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected], goal: _goalPlan?.on(_selected))],
         ),
       ],
     );
@@ -564,7 +583,7 @@ class _CalendarPageState extends State<CalendarPage> with CalendarListener<Calen
               categories: _categories,
               lifeBase: _lifeBase[_selected.weekday - 1],
               onTap: onOcc,
-              extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected])],
+              extraRows: [?workAgendaRow(context, _pay, _selected, _work, _workMarks[_selected], goal: _goalPlan?.on(_selected))],
             ),
           ]),
         ),
