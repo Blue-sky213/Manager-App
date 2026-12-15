@@ -9,6 +9,7 @@ import '../calendar/calendar_models.dart';
 import '../calendar/calendar_repository.dart';
 import '../theme/noir_colors.dart';
 import '../widgets/toast.dart';
+import 'goal_plan.dart';
 import 'pay_calc.dart';
 
 /// กิจกรรมงานที่ซ้ำกับเข้างาน: หมวด "งาน" · ซ้ำรายสัปดาห์ในวันทำงาน · มีเวลา · ยังไม่จบก่อนวันนี้ · ไม่ผูกวิชา
@@ -119,18 +120,23 @@ class _DuplicateWorkCardState extends State<DuplicateWorkCard> {
 }
 
 /// แถวงานในรายการของวัน (ปฏิทิน): เวลาเข้า–ออกจริง หรือแผนจากตั้งค่า (เส้นประ)
-(int, Widget)? workAgendaRow(BuildContext context, PayConfig cfg, DateTime day, List<WorkSession> sessions, WorkMark? mark) {
-  if (mark == null) return null;
-  final c = context.noir;
+/// [goal] = วันนี้อยู่ในแผนเป้ารายได้ (OT เพิ่ม / มาทำวันหยุด) · เฟส 2 แผนเงิน
+(int, Widget)? workAgendaRow(BuildContext context, PayConfig cfg, DateTime day, List<WorkSession> sessions, WorkMark? mark, {PlanDay? goal}) {
   final ss = [for (final s in sessions) if (isSameDate(s.day, day)) s];
+  // วันหยุดที่แผนเป้ารายได้ให้มาทำ (ยังไม่ได้เข้างาน) → แถวแผนเหมือนวันทำงาน
+  final mk = mark ?? (goal != null && goal.holiday && ss.isEmpty ? WorkMark.plan : null);
+  if (mk == null) return null;
+  final c = context.noir;
   final plan = ss.isEmpty;
   final start = plan ? cfg.startMin : ss.first.startMin;
+  final otMin = goal != null && !goal.holiday ? goal.minutes : 0;
   final text = plan
-      ? 'งาน (แผน) ${clock(cfg.startMin)}–${clock(finishAt(cfg, cfg.startMin))}'
+      ? 'งาน (แผน) ${clock(cfg.startMin)}–${clock(finishAt(cfg, cfg.startMin, extraMin: otMin))}'
       : 'งาน · ${ss.map((s) => '${clock(s.startMin)}–${s.open ? '…' : clock(s.endMin!)}').join(', ')}';
-  final sub = switch (mark) {
-    WorkMark.plan => 'ตามตั้งค่าเข้างาน',
-    WorkMark.now => 'กำลังทำ',
+  final goalNote = goal == null ? '' : ' · ${goal.holiday ? 'มาทำวันหยุดตามเป้ารายได้' : 'OT ตามเป้ารายได้ ${hrsText(goal.minutes)}'}';
+  final sub = switch (mk) {
+    WorkMark.plan => '${goal?.holiday == true ? 'วันหยุด' : 'ตามตั้งค่าเข้างาน'}$goalNote',
+    WorkMark.now => 'กำลังทำ$goalNote',
     WorkMark.done => 'ทำ ${hrsText(calcDay(cfg, day, ss).worked)}',
     WorkMark.miss => 'ขาดงาน',
     WorkMark.check => plan ? 'ไม่มีเช็คอิน · ตรวจที่ งาน › เข้างาน' : 'ตรวจเวลา',

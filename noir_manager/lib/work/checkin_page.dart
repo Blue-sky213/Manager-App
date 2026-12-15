@@ -233,6 +233,7 @@ class _CheckinViewState extends State<CheckinView> {
         today: _today,
         nowMin: _nowMin,
         todaySessions: _on(_today),
+        monthSessions: _sessions,
         absences: _abs,
       ),
     ];
@@ -277,7 +278,25 @@ class _CheckinViewState extends State<CheckinView> {
   Widget build(BuildContext context) {
     if (!_loaded) return const SizedBox.shrink();
     final m = _calc();
-    if (widget.compact) return _checkCard(m);
+    if (widget.compact) {
+      // หน้าวันนี้: ปุ่มเข้างาน + แถวเป้ารายได้ (ถ้าตั้งไว้)
+      if (!_goal.on || !_cfg.timed) return _checkCard(m);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        _checkCard(m),
+        const SizedBox(height: 8),
+        IncomeGoalCard(
+          repo: _repo!,
+          config: _cfg,
+          goal: _goal,
+          month: m,
+          today: _today,
+          nowMin: _nowMin,
+          todaySessions: _on(_today),
+          absences: _abs,
+          compact: true,
+        ),
+      ]);
+    }
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
       final subs = wide
@@ -506,7 +525,8 @@ class _CheckinViewState extends State<CheckinView> {
   Widget _payCard(MonthResult m) {
     final c = context.noir;
     final cfg = _cfg;
-    Widget ln(String k, String v, {Color? color}) => Padding(
+    Widget ln(String k, String v, {Color? color, Key? key}) => Padding(
+          key: key,
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(children: [
             Expanded(child: Text(k, style: TextStyle(fontSize: 14, color: c.text))),
@@ -547,6 +567,12 @@ class _CheckinViewState extends State<CheckinView> {
     }
     final payDay = DateTime(_month.year, _month.month + 1, cfg.payDay.clamp(1, 28));
     final current = _month.year == _today.year && _month.month == _today.month;
+    // เดือนที่จบแล้ว: สรุปเทียบเป้า (เดือนนี้ดูที่การ์ดเป้ารายได้)
+    if (!current && _goal.on && cfg.timed && DateTime(_month.year, _month.month + 1, 0).isBefore(_today)) {
+      final short = _goal.target - m.pay;
+      lines.add(ln('เทียบเป้า ${money2(_goal.target)}', short <= 0.005 ? 'ถึงเป้า (+${money2(-short)})' : 'ขาด ${money2(short)}',
+          color: short <= 0.005 ? c.good : c.amberText, key: const Key('checkin-goal-result')));
+    }
     return Container(
       key: const Key('checkin-pay'),
       padding: const EdgeInsets.all(16),
