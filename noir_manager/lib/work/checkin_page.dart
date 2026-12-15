@@ -14,10 +14,15 @@ import '../widgets/dialogs.dart';
 import '../widgets/mini_form.dart';
 import '../widgets/mini_segments.dart';
 import '../widgets/toast.dart';
+import 'goal_card.dart';
+import 'goal_plan.dart';
 import 'money_models.dart';
 import 'pay_calc.dart';
 import 'work_repository.dart';
 import 'work_schedule.dart';
+
+/// 1.5 · 3 (ไม่มี .0)
+String _x(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
 const _wd = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 
@@ -41,6 +46,7 @@ class _CheckinViewState extends State<CheckinView> {
   PayConfig _cfg = const PayConfig();
   List<WorkSession> _sessions = const [];
   Map<DateTime, AbsenceKind> _abs = const {};
+  IncomeGoal _goal = const IncomeGoal();
   late DateTime _month;
   _Sub _sub = _Sub.today;
   bool _loaded = false;
@@ -86,11 +92,13 @@ class _CheckinViewState extends State<CheckinView> {
     final cfg = await r.payConfig();
     final ss = await r.workSessions(from, to);
     final ab = await r.absences(from, to);
+    final goal = IncomeGoal.decode(await r.workSetting(incomeGoalKey));
     if (!mounted) return;
     setState(() {
       _cfg = cfg;
       _sessions = ss;
       _abs = ab;
+      _goal = goal;
       _loaded = true;
     });
   }
@@ -205,6 +213,31 @@ class _CheckinViewState extends State<CheckinView> {
 
   Future<void> _saveCfg(PayConfig c) => _repo!.savePayConfig(c);
 
+  /// แก้ตัวคูณ (OT / วันหยุด) · อัตราจริงที่ตกลงกับที่ทำงานอาจไม่เท่าขั้นต่ำกฎหมาย
+  Future<void> _editRate(String title, double current, PayConfig Function(double v) apply) async {
+    final t = await askText(context, title: title, label: 'ตัวคูณ (เท่า)', hint: 'เช่น 1.5', initial: _x(current), confirmLabel: 'บันทึก');
+    final v = double.tryParse((t ?? '').replaceAll(',', ''));
+    if (v != null && v > 0 && v <= 10) await _saveCfg(apply(v));
+  }
+
+  /// การ์ดเป้ารายได้ (เดือนปัจจุบันเท่านั้น)
+  List<Widget> _goalCard(MonthResult m) {
+    if (!_cfg.timed || _month.year != _today.year || _month.month != _today.month) return const [];
+    return [
+      const SizedBox(height: 12),
+      IncomeGoalCard(
+        repo: _repo!,
+        config: _cfg,
+        goal: _goal,
+        month: m,
+        today: _today,
+        nowMin: _nowMin,
+        todaySessions: _on(_today),
+        absences: _abs,
+      ),
+    ];
+  }
+
   Future<void> _editAmount(String title, double current, PayConfig Function(double v) apply) async {
     final t = await askText(context, title: title, label: 'บาท', initial: money2(current).replaceAll(',', ''), confirmLabel: 'บันทึก');
     final v = double.tryParse((t ?? '').replaceAll(',', ''));
@@ -264,7 +297,7 @@ class _CheckinViewState extends State<CheckinView> {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_checkCard(m), ..._unresolved(m)]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_checkCard(m), ..._unresolved(m), ..._goalCard(m)]),
               ),
             ),
             const SizedBox(width: 16),
@@ -280,8 +313,8 @@ class _CheckinViewState extends State<CheckinView> {
       } else {
         final kids = sub == _Sub.month || wide
             ? [_payCard(m), const SizedBox(height: 12), _listCard(m, scroll: false)]
-            : [_checkCard(m), ..._unresolved(m), const SizedBox(height: 12), _payCard(m)];
-        if (wide) kids.insertAll(0, [_checkCard(m), ..._unresolved(m), const SizedBox(height: 12)]);
+            : [_checkCard(m), ..._unresolved(m), ..._goalCard(m), const SizedBox(height: 12), _payCard(m)];
+        if (wide) kids.insertAll(0, [_checkCard(m), ..._unresolved(m), ..._goalCard(m), const SizedBox(height: 12)]);
         body = ListView(key: const Key('checkin-scroll'), padding: EdgeInsets.fromLTRB(pad, 4, pad, 24), children: kids);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -682,14 +715,18 @@ class _CheckinViewState extends State<CheckinView> {
       if (cfg.timed) ...[
         r('ค่าแรงต่อวัน / ชม.', '${money2(cfg.dayRate)} / ${money2(cfg.hourRate)}'),
         r('ชั่วโมงปกติต่อวัน', '${hrsText(cfg.normalMin)} · พัก ${hrsText(cfg.breakMin)} อัตโนมัติ'),
-        r('OT', '×${cfg.otRate} = ${money2(cfg.otHour)} บาท/ชม.'),
+        r('OT', '×${_x(cfg.otRate)} = ${money2(cfg.otHour)} บาท/ชม.',
+            key: const Key('rate-ot'), onTap: () => _editRate('ตัวคูณ OT วันทำงาน', cfg.otRate, (v) => cfg.copyWith(otRate: v))),
         r('นับเวลา', 'ช่วงละ ${cfg.roundMin} นาที (ปัดลง)'),
         if (cfg.type == PayType.monthly) ...[
           r('ขาดงานทั้งวัน', 'หัก ${money2(cfg.dayRate)}'),
           r('ทำไม่ครบ', 'หักจาก OT ก่อน · ไม่พอค่อยหักเงิน'),
         ],
         r('ทำวันหยุดแทนวันที่ขาด', 'สลับวันหยุด = วันธรรมดา'),
-        r('ทำงานวันหยุดเพิ่ม', '×${cfg.type == PayType.monthly ? 1 : 2} · OT ×${cfg.holOtRate}'),
+        r('ทำงานวันหยุดเพิ่ม', '×${_x(cfg.holMultiplier)} = ${money2(cfg.holHour * cfg.normalMin / 60)} บาท/วัน',
+            key: const Key('rate-hol'), onTap: () => _editRate('ตัวคูณ ทำงานวันหยุดเพิ่ม', cfg.holMultiplier, (v) => cfg.copyWith(holRate: v))),
+        r('OT วันหยุด', '×${_x(cfg.holOtRate)} = ${money2(cfg.holOtHour)} บาท/ชม.',
+            key: const Key('rate-holot'), onTap: () => _editRate('ตัวคูณ OT วันหยุด', cfg.holOtRate, (v) => cfg.copyWith(holOtRate: v))),
       ],
       r('วันจ่าย', 'วันที่ ${cfg.payDay} ของเดือนถัดไป'),
     ];
@@ -743,7 +780,7 @@ class _CheckinViewState extends State<CheckinView> {
           OutlinedButton.icon(key: const Key('extra-minus'), onPressed: () => _addExtra(false), icon: const Icon(Icons.remove, size: 18), label: const Text('เงินหัก')),
         ]),
         const SizedBox(height: 10),
-        Text('อัตรา OT และวันหยุดตั้งตามขั้นต่ำของกฎหมายแรงงาน · ที่ทำงานให้มากกว่านี้ได้', style: TextStyle(fontSize: 12, color: c.muted)),
+        Text('อัตรา OT และวันหยุดตั้งต้นตามขั้นต่ำของกฎหมายแรงงาน · แตะเพื่อแก้ให้ตรงกับที่ตกลงกับที่ทำงาน', style: TextStyle(fontSize: 12, color: c.muted)),
       ]),
     );
   }

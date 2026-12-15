@@ -50,7 +50,12 @@ class PayConfig {
     this.payDay = 1,
     this.extras = const [],
     this.startMin = 8 * 60,
+    this.holRate,
   });
+
+  /// ตัวคูณค่าแรงเมื่อทำวันหยุดเพิ่ม (ชั่วโมงปกติ) · null = ตามกฎหมาย (รายเดือน ×1 · แบบอื่น ×2)
+  /// แก้ได้ในตั้งค่า เพราะอัตราที่ตกลงกับที่ทำงานอาจไม่เท่าขั้นต่ำ (15 ธ.ค.)
+  final double? holRate;
 
   /// เวลาเข้างานตามแผน (ใช้วาดบล็อกงานในปฏิทิน · ไม่ได้ใช้คิดเงิน)
   final int startMin;
@@ -74,7 +79,8 @@ class PayConfig {
   double get otHour => hourRate * otRate;
 
   /// ทำงานวันหยุด: รายเดือน ×1 (วันหยุดได้เงินอยู่แล้ว) · แบบอื่น ×2
-  double get holHour => hourRate * (type == PayType.monthly ? 1 : 2);
+  double get holMultiplier => holRate ?? (type == PayType.monthly ? 1 : 2);
+  double get holHour => hourRate * holMultiplier;
   double get holOtHour => hourRate * holOtRate;
   bool get timed => type != PayType.piece && type != PayType.project;
 
@@ -87,6 +93,10 @@ class PayConfig {
     Set<int>? workDays,
     List<PayExtra>? extras,
     int? startMin,
+    double? otRate,
+    double? holOtRate,
+    double? holRate,
+    bool clearHolRate = false,
   }) =>
       PayConfig(
         type: type ?? this.type,
@@ -98,12 +108,13 @@ class PayConfig {
         normalMin: normalMin,
         breakMin: breakMin,
         breakAfterMin: breakAfterMin,
-        otRate: otRate,
-        holOtRate: holOtRate,
+        otRate: otRate ?? this.otRate,
+        holOtRate: holOtRate ?? this.holOtRate,
         roundMin: roundMin,
         payDay: payDay,
         extras: extras ?? this.extras,
         startMin: startMin ?? this.startMin,
+        holRate: clearHolRate ? null : (holRate ?? this.holRate),
       );
 
   String encode() => jsonEncode({
@@ -122,6 +133,7 @@ class PayConfig {
         'pay_day': payDay,
         'extras': [for (final e in extras) e.toJson()],
         'start_min': startMin,
+        'hol_rate': ?holRate,
       });
 
   /// อ่านไม่ได้ / ไม่มี = ค่าตั้งต้น (ตั้งไว้ให้พร้อมใช้)
@@ -147,6 +159,7 @@ class PayConfig {
         payDay: i('pay_day', 1),
         extras: [for (final e in (j['extras'] as List?) ?? const []) PayExtra.fromJson((e as Map).cast<String, Object?>())],
         startMin: i('start_min', 8 * 60),
+        holRate: (j['hol_rate'] as num?)?.toDouble(),
       );
     } catch (_) {
       return const PayConfig();
