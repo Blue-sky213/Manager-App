@@ -94,6 +94,35 @@ jobs:
       - name: Build Windows
         run: flutter build windows --release
 
+      # เครื่องทั่วไปไม่มี VC++ runtime → ทุก DLL ของ Microsoft C++ ที่ exe / ปลั๊กอินเรียกใช้ ต้องอยู่ในโฟลเดอร์แอป
+      # (เครื่อง CI มี Visual Studio อยู่แล้ว เลยเปิดแอปได้เสมอ — ต้องเช็กไฟล์แทน · LESSONS L11)
+      - name: Check VC++ runtime is bundled
+        shell: pwsh
+        run: |
+          $dir = "build\windows\x64\runner\Release"
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
+          $need = @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')
+          foreach ($f in Get-ChildItem $dir -Include *.exe, *.dll -Recurse) {
+            $need += (& $dumpbin /dependents $f.FullName) |
+              ForEach-Object { $_.Trim().ToLower() } |
+              Where-Object { $_ -match '^(msvcp|vcruntime|concrt|vccorlib)[0-9_a-z]*\.dll$' }
+          }
+          $missing = $need | Sort-Object -Unique | Where-Object { -not (Test-Path (Join-Path $dir $_)) }
+          if ($missing) { Write-Error "Missing next to the exe: $($missing -join ', ')"; exit 1 }
+          Get-ChildItem $dir -Filter *.dll | Select-Object Name, Length | Format-Table
+
+      # แบบไม่ต้องติดตั้ง: แตก zip แล้วดับเบิลคลิก noir_manager.exe ได้เลย
+      - name: Zip portable build
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\NoirManager-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noir-manager-windows-portable
+          path: noir_manager/build/NoirManager-portable.zip
+          retention-days: 14
+
       # เวอร์ชันจาก pubspec (1.0.0+1 → 1.0.0)
       - name: Build installer
         shell: pwsh

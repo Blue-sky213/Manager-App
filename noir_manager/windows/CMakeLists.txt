@@ -106,3 +106,16 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   CONFIGURATIONS Profile;Release
   COMPONENT Runtime)
+
+# ใส่ไฟล์ Visual C++ runtime (MSVCP140.dll, VCRUNTIME140.dll, VCRUNTIME140_1.dll ฯลฯ)
+# ไว้ข้าง noir_manager.exe → เครื่อง Windows ทั่วไปที่ไม่เคยลง "VC++ Redistributable" เปิดแอปได้เลย
+# (เคยเจอ: เครื่องใหม่เปิดแล้วขึ้น "MSVCP140.dll was not found" · ดู docs/LESSONS.md L11)
+# วิธีนี้ Microsoft รองรับ (app-local deployment) · ไฟล์มาจาก Visual Studio ที่ใช้ build
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+include(InstallRequiredSystemLibraries)
+if(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+  install(FILES ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Profile;Release
+    COMPONENT Runtime)
+endif()
