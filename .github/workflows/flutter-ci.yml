@@ -34,10 +34,14 @@ jobs:
 
       # ไม่ให้ info/warning ทำ CI แดง (ยังค้าง 13 ข้อ) — แต่ error ต้องเป็น 0
       - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee "$RUNNER_TEMP/step.log"
 
       - name: Test
-        run: flutter test --reporter expanded
+        run: flutter test --reporter expanded 2>&1 | tee "$RUNNER_TEMP/step.log"
+
+      - name: สรุป error (ถ้าพัง)
+        if: failure()
+        run: bash tool/ci_error_summary.sh "ตรวจโค้ด + เทส (verify)"
 
   # สร้างไฟล์ติดตั้ง Android (.apk) ให้นัวร์โหลดไปลงมือถือได้เลย ไม่ต้องตั้ง Android SDK ในเครื่อง
   # รันเฉพาะ PR / main / กดเอง (ใช้เวลานานกว่าเทส)
@@ -54,6 +58,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # เก็บไฟล์ Gradle ไว้ใช้ซ้ำ → โหลดจาก Maven น้อยลง (เคยโดน 429 Too Many Requests · LESSONS C10)
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -64,8 +70,13 @@ jobs:
         run: flutter pub get
 
       # แยกไฟล์ตามชิป → ไฟล์ arm64 (มือถือเกือบทุกรุ่นตั้งแต่ปี 2017) เล็กลงมาก
+      # เน็ต / เซิร์ฟเวอร์ปลายทางล่มชั่วคราว → ลองใหม่เองสูงสุด 3 รอบ (รอ 1, 2 นาที)
       - name: Build APK
-        run: flutter build apk --release --split-per-abi
+        run: bash tool/ci_retry.sh flutter build apk --release --split-per-abi
+
+      - name: สรุป error (ถ้าพัง)
+        if: failure()
+        run: bash tool/ci_error_summary.sh "ไฟล์ติดตั้ง Android (android-apk)"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -92,7 +103,8 @@ jobs:
         run: flutter pub get
 
       - name: Build Windows
-        run: flutter build windows --release
+        shell: bash
+        run: bash tool/ci_retry.sh flutter build windows --release
 
       # เครื่องทั่วไปไม่มี VC++ runtime → ทุก DLL ของ Microsoft C++ ที่ exe / ปลั๊กอินเรียกใช้ ต้องอยู่ในโฟลเดอร์แอป
       # (เครื่อง CI มี Visual Studio อยู่แล้ว เลยเปิดแอปได้เสมอ — ต้องเช็กไฟล์แทน · LESSONS L11)
@@ -139,6 +151,11 @@ jobs:
           path: noir_manager/build/installer/*.exe
           retention-days: 14
 
+      - name: สรุป error (ถ้าพัง)
+        if: failure()
+        shell: bash
+        run: bash tool/ci_error_summary.sh "ไฟล์ติดตั้ง Windows (windows-installer)"
+
   # รอบ 17: เว็บ (เปิดผ่าน Chrome / Safari บน iPhone) · build ทุก push (ให้เทสได้) · ขึ้นเว็บจริงเฉพาะ main
   web:
     runs-on: ubuntu-latest
@@ -162,7 +179,7 @@ jobs:
 
       # GitHub Pages อยู่ใต้ /Manager-App/
       - name: Build web
-        run: flutter build web --release --base-href /Manager-App/
+        run: bash tool/ci_retry.sh flutter build web --release --base-href /Manager-App/
 
       # เปิดเว็บจริงใน Chromium: แอปต้องขึ้น + เปิดซ้ำแล้ว DB ยังอยู่ · ไม่มี error ใน console
       - name: Web smoke test
@@ -171,7 +188,11 @@ jobs:
           (cd /tmp/site && python3 -m http.server 8080 >/dev/null 2>&1 &)
           npm i --no-save --silent playwright@1.49.1
           npx playwright install --with-deps chromium >/dev/null
-          node tool/web_smoke.cjs http://localhost:8080/Manager-App/
+          node tool/web_smoke.cjs http://localhost:8080/Manager-App/ 2>&1 | tee "$RUNNER_TEMP/step.log"
+
+      - name: สรุป error (ถ้าพัง)
+        if: failure()
+        run: bash tool/ci_error_summary.sh "เว็บ (web)"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -198,3 +219,38 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # หน้าสรุปภาษาไทย: เปิดรอบนี้ใน Actions → เลื่อนลงดู "สรุปผล" · บอกว่าอะไรผ่าน / พัง และกดรันใหม่ยังไง
+  report:
+    if: always()
+    needs: [verify, android-apk, windows-installer, web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: สรุปผล
+        env:
+          R_VERIFY: ${{ needs.verify.result }}
+          R_ANDROID: ${{ needs.android-apk.result }}
+          R_WINDOWS: ${{ needs.windows-installer.result }}
+          R_WEB: ${{ needs.web.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          icon() { case "$1" in success) echo "✅ ผ่าน";; failure) echo "❌ พัง";; cancelled) echo "⏹️ ยกเลิก";; skipped) echo "⏭️ ไม่ได้รัน";; *) echo "$1";; esac; }
+          {
+            echo "## สรุปผล CI รอบนี้"
+            echo ""
+            echo "| งาน | ผล |"
+            echo "|---|---|"
+            echo "| ตรวจโค้ด + เทส | $(icon "$R_VERIFY") |"
+            echo "| ไฟล์ติดตั้ง Android | $(icon "$R_ANDROID") |"
+            echo "| ไฟล์ติดตั้ง Windows | $(icon "$R_WINDOWS") |"
+            echo "| เว็บ | $(icon "$R_WEB") |"
+            echo ""
+            echo "**ดู error:** เลื่อนลงในหน้านี้ จะมีกล่อง \"error ของ …\" บอกบรรทัดที่พัง"
+            echo ""
+            echo "**รันใหม่:** ปุ่ม *Re-run jobs* มุมขวาบน → *Re-run failed jobs* · หรือแท็บ Actions → Flutter CI → *Run workflow* (ใครมีสิทธิ์ในรีโปกดได้)"
+            echo ""
+            echo "[ลิงก์รอบนี้]($RUN_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for r in "$R_VERIFY" "$R_ANDROID" "$R_WINDOWS" "$R_WEB"; do
+            if [ "$r" = failure ]; then exit 1; fi
+          done
